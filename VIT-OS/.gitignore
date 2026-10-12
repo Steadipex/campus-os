@@ -43,3 +43,9 @@ app.*.map.json
 /android/app/debug
 /android/app/profile
 /android/app/release
+
+# Python backend
+**/__pycache__/
+**/.venv/
+**/.env
+**/campus_os.db
