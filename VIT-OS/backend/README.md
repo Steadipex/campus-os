@@ -1,6 +1,6 @@
 # CampusOS Backend
 
-The backend is built with **FastAPI**. This first version provides a health check and a sample timetable endpoint. It intentionally uses temporary in-memory data; PostgreSQL integration comes next.
+The backend uses **FastAPI + SQLAlchemy**. The timetable endpoint now reads from a database. For a quick local start, it defaults to SQLite; configure PostgreSQL in `.env` when you are ready to use Postgres.
 
 ## 1. Create and activate a virtual environment
 
@@ -34,24 +34,38 @@ pip install -r requirements.txt
 uvicorn main:app --reload
 ```
 
-Open these URLs in your browser:
+The first startup creates the database tables and inserts two demo timetable entries if the table is empty. By default, the local database is `campus_os.db` in this directory.
+
+Open these URLs:
 
 - API welcome: http://127.0.0.1:8000/
 - Health check: http://127.0.0.1:8000/health
 - Interactive API docs: http://127.0.0.1:8000/docs
 - Monday timetable: http://127.0.0.1:8000/api/timetable?day=Monday
 
-Try changing the day to `Tuesday`; an empty JSON list is expected because sample data currently exists only for Monday.
+Try `Tuesday`; an empty JSON list is expected because the demo data only contains Monday classes.
 
-## Current endpoint
+## Use PostgreSQL
+
+1. Install and start PostgreSQL, then create a database named `campusos`.
+2. Copy `.env.example` to `.env`.
+3. Edit `DATABASE_URL` with your local PostgreSQL username, password, host, and database name. Example format:
+
+   `postgresql+psycopg://USERNAME:PASSWORD@localhost:5432/campusos`
+
+4. Restart the API.
+
+Never commit your real `.env` file or database password. The repository ignores `.env` files.
+
+## Endpoint
 
 `GET /api/timetable?day=Monday`
 
-The response is JSON. FastAPI validates the response against the `TimetableEntry` schema.
+The route queries the database, sorts classes by start time, and returns JSON validated by the Pydantic response schema.
 
 ## Next steps
 
-1. Connect PostgreSQL using SQLAlchemy.
-2. Move timetable data into database tables.
-3. Connect the Flutter repository to this API with Dio.
+1. Connect the Flutter timetable repository to this API using Dio.
+2. Replace development demo rows with user-specific timetable data.
+3. Add authentication and authorization before storing private student information.
 4. Keep any future VTOP integration isolated behind the backend and use only authorized access.
