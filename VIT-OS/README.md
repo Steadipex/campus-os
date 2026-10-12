@@ -1,42 +1,73 @@
 # CampusOS
 
-A mobile-first student platform that will bring campus information into one clear, useful experience. The initial target is VIT-AP, but this Phase 1 build uses only mock data and does not access VTOP.
+A mobile-first student platform for campus information. The initial target is VIT-AP. The project is being built in stages: Flutter UI first, then a FastAPI backend and PostgreSQL, followed by an authorized VTOP integration if feasible.
 
-## Current feature
+## Current Flutter features
 
-- A clean Monday timetable screen with mock course data.
-- Riverpod-powered asynchronous timetable state.
-- GoRouter application routing and a shared Material 3 theme.
+- Home, Timetable, Courses, Tasks, and Profile tabs.
+- Timetable day selector for Monday–Saturday.
+- Riverpod-powered asynchronous state.
+- GoRouter navigation and a shared Material 3 theme.
+- Timetable data is still mock data in the Flutter repository.
 
 ## Tech stack
 
-- Flutter and Dart
-- `flutter_riverpod` for state management
-- `go_router` for navigation
-- `dio` reserved for the later, authorized backend connection
+- **Frontend:** Flutter and Dart
+- **State management:** Riverpod
+- **Navigation:** GoRouter
+- **HTTP client:** Dio (dependency added; API connection is the next step)
+- **Backend:** FastAPI (initial API scaffold in `backend/`)
+- **Database:** PostgreSQL (planned next; not connected yet)
 
 ## Architecture
 
-The code is organized by feature. The timetable currently follows this flow:
+Current Flutter flow:
 
 `TimetableScreen → Riverpod provider → TimetableRepository → mock data`
 
-The repository currently simulates an asynchronous request. Later, its implementation can change to call an authorized backend while the UI keeps using the same provider.
+Initial backend flow:
 
-## Run locally
+`HTTP request → FastAPI route → sample in-memory timetable → JSON response`
+
+Planned full flow:
+
+`Flutter → Riverpod → Repository/Dio → FastAPI → PostgreSQL`
+
+Any future VTOP integration will be isolated behind the backend and will use authorized access only.
+
+## Run the Flutter app
+
+From `VIT-OS/`:
 
 ```bash
 flutter pub get
 flutter run
 ```
 
-To verify the project:
+Verify it with:
 
 ```bash
 flutter analyze
 flutter test
 ```
 
+## Run the backend
+
+From `VIT-OS/backend/`, follow [the backend README](backend/README.md). In short:
+
+```bash
+python -m venv .venv
+# Activate the virtual environment, then:
+pip install -r requirements.txt
+uvicorn main:app --reload
+```
+
+Open http://127.0.0.1:8000/docs to try the API interactively.
+
 ## Roadmap
 
-Next: make the timetable provider accept the selected day, then add an app shell and further mock-data features before introducing any backend or VTOP integration.
+1. Add PostgreSQL and SQLAlchemy persistence to the backend.
+2. Connect the Flutter timetable repository to FastAPI using Dio.
+3. Replace mock data with database-backed records.
+4. Add authentication and other campus features.
+5. Investigate authorized VTOP integration without bypassing login, CAPTCHA, or other security controls.
