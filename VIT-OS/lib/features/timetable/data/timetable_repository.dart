@@ -1,32 +1,28 @@
 import 'package:campus_os/features/timetable/models/timetable_entry.dart';
+import 'package:dio/dio.dart';
 
 class TimetableRepository {
-  const TimetableRepository();
+  const TimetableRepository(this._dio);
+
+  final Dio _dio;
+
   Future<List<TimetableEntry>> getEntriesForDay(String day) async {
-    await Future<void>.delayed(const Duration(milliseconds: 250));
-    return _mockEntries.where((entry) => entry.day == day).toList();
+    final response = await _dio.get<List<dynamic>>(
+      '/api/timetable',
+      queryParameters: {'day': day},
+    );
+
+    final data = response.data;
+    if (data == null) {
+      throw const FormatException('The timetable API returned an empty response.');
+    }
+
+    return data
+        .map(
+          (item) => TimetableEntry.fromJson(
+            Map<String, dynamic>.from(item as Map),
+          ),
+        )
+        .toList();
   }
 }
-
-final _mockEntries = [
-  TimetableEntry(
-    courseCode: 'CSE2001',
-    courseName: 'Data Structures and Algorithms',
-    slot: 'E2 + TE2',
-    venue: '316-CB',
-    faculty: 'Sowjanya',
-    day: 'Monday',
-    startTime: DateTime(2026, 9, 14, 10),
-    endTime: DateTime(2026, 9, 14, 11, 40),
-  ),
-  TimetableEntry(
-    courseCode: 'CSE3002',
-    courseName: 'Artificial Intelligence',
-    slot: 'C2 + TC2',
-    venue: '204-CB',
-    faculty: 'Afzal Hussain',
-    day: 'Monday',
-    startTime: DateTime(2026, 9, 14, 12),
-    endTime: DateTime(2026, 9, 14, 13, 40),
-  ),
-];
