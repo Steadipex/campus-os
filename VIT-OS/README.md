@@ -1,6 +1,6 @@
 # CampusOS
 
-A mobile-first student platform for campus information. The initial target is VIT-AP. The project is being built in stages: Flutter UI first, then a FastAPI backend and PostgreSQL, followed by an authorized VTOP integration if feasible.
+A mobile-first student platform for campus information. The initial target is VIT-AP. The project is being built in stages: Flutter UI first, then a FastAPI backend and database, followed by an authorized VTOP integration if feasible.
 
 ## Current Flutter features
 
@@ -16,8 +16,9 @@ A mobile-first student platform for campus information. The initial target is VI
 - **State management:** Riverpod
 - **Navigation:** GoRouter
 - **HTTP client:** Dio (dependency added; API connection is the next step)
-- **Backend:** FastAPI (initial API scaffold in `backend/`)
-- **Database:** PostgreSQL (planned next; not connected yet)
+- **Backend:** FastAPI
+- **Database layer:** SQLAlchemy
+- **Database:** SQLite by default for quick local setup; PostgreSQL supported through configuration
 
 ## Architecture
 
@@ -25,9 +26,9 @@ Current Flutter flow:
 
 `TimetableScreen → Riverpod provider → TimetableRepository → mock data`
 
-Initial backend flow:
+Backend flow:
 
-`HTTP request → FastAPI route → sample in-memory timetable → JSON response`
+`HTTP request → FastAPI route → SQLAlchemy → database → JSON response`
 
 Planned full flow:
 
@@ -66,8 +67,7 @@ Open http://127.0.0.1:8000/docs to try the API interactively.
 
 ## Roadmap
 
-1. Add PostgreSQL and SQLAlchemy persistence to the backend.
-2. Connect the Flutter timetable repository to FastAPI using Dio.
-3. Replace mock data with database-backed records.
-4. Add authentication and other campus features.
-5. Investigate authorized VTOP integration without bypassing login, CAPTCHA, or other security controls.
+1. Connect the Flutter timetable repository to FastAPI using Dio.
+2. Replace Flutter mock data with API responses.
+3. Add authentication and other campus features.
+4. Investigate authorized VTOP integration without bypassing login, CAPTCHA, or other security controls.
