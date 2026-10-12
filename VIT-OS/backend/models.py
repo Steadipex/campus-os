@@ -1,3 +1,5 @@
+from datetime import time
+
 from sqlalchemy import String, Time
 from sqlalchemy.orm import Mapped, mapped_column
 
@@ -14,5 +16,5 @@ class TimetableEntry(Base):
     venue: Mapped[str] = mapped_column(String(100))
     faculty: Mapped[str] = mapped_column(String(150))
     day: Mapped[str] = mapped_column(String(12), index=True)
-    start_time: Mapped[object] = mapped_column(Time)
+    start_time: Mapped[time] = mapped_column(Time)
     end_time: Mapped[object] = mapped_column(Time)
