@@ -13,6 +13,8 @@ class CampusOsApp extends ConsumerWidget {
     title: 'CampusOS',
     debugShowCheckedModeBanner: false,
     theme: AppTheme.light,
+    darkTheme: AppTheme.dark,
+    themeMode: ref.watch(themeModeProvider),
     routerConfig: appRouter,
   );
 }

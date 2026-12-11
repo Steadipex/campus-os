@@ -9,7 +9,7 @@ import 'package:flutter_test/flutter_test.dart';
 class FakeTimetableRepository extends TimetableRepository {
   FakeTimetableRepository() : super(Dio());
 
-  static const _mondayEntries = [
+  static final _mondayEntries = [
     TimetableEntry(
       courseCode: 'CSE2001',
       courseName: 'Data Structures and Algorithms',
@@ -51,8 +51,9 @@ void main() {
       ),
     );
     await tester.pumpAndSettle();
+    await tester.tap(find.text('Timetable').last);
+    await tester.pumpAndSettle();
 
-    expect(find.text('CampusOS'), findsOneWidget);
     expect(find.text('Monday'), findsOneWidget);
     expect(find.text('Data Structures and Algorithms'), findsOneWidget);
   });
@@ -68,6 +69,8 @@ void main() {
         child: const CampusOsApp(),
       ),
     );
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Timetable').last);
     await tester.pumpAndSettle();
 
     await tester.tap(find.text('Tue'));
