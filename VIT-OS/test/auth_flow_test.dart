@@ -32,7 +32,7 @@ class FakeApi implements HttpClientAdapter {
       };
     } else if (path == '/api/auth/me') {
       expect(options.headers['Authorization'], 'Bearer test-token');
-      body = {'name': 'Student', 'email': 'student@example.com'};
+      body = {'name': options.method == 'PATCH' ? 'Alice' : 'Student', 'email': 'student@example.com'};
     } else if (path == '/api/tasks') {
       expect(options.headers['Authorization'], 'Bearer test-token');
       body = [
@@ -80,6 +80,8 @@ void main() {
         (await restored.read(tasksProvider.future)).single['title'],
         'Study',
       );
+      await restored.read(authProvider.notifier).updateName('Alice');
+      expect(restored.read(authProvider).value?.name, 'Alice');
       await restored.read(authProvider.notifier).logout();
       expect(api.revoked, isTrue);
       expect(

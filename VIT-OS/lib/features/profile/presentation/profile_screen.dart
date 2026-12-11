@@ -9,6 +9,34 @@ import 'package:campus_os/features/attendance/presentation/attendance_screen.dar
 class ProfileScreen extends ConsumerWidget {
   const ProfileScreen({super.key});
 
+  Future<void> _editName(BuildContext context, WidgetRef ref, String current) async {
+    final controller = TextEditingController(text: current);
+    final name = await showDialog<String>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const Text('Edit name'),
+        content: TextField(controller: controller, maxLength: 120, decoration: const InputDecoration(labelText: 'Name')),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(context), child: const Text('Cancel')),
+          FilledButton(onPressed: () => Navigator.pop(context, controller.text.trim()), child: const Text('Save')),
+        ],
+      ),
+    );
+    controller.dispose();
+    if (!context.mounted || name == null) return;
+    if (name.isEmpty) {
+      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Name cannot be blank.')));
+      return;
+    }
+    try {
+      await ref.read(authProvider.notifier).updateName(name);
+    } catch (_) {
+      if (context.mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Could not update your name. Try again.')));
+      }
+    }
+  }
+
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final account = ref.watch(authProvider).value;
@@ -21,7 +49,7 @@ class ProfileScreen extends ConsumerWidget {
           const SizedBox(height: 16),
           Center(
             child: Text(
-              'Student',
+              account?.name ?? 'Student',
               style: Theme.of(
                 context,
               ).textTheme.headlineSmall?.copyWith(fontWeight: FontWeight.w700),
@@ -35,22 +63,11 @@ class ProfileScreen extends ConsumerWidget {
             ),
           ),
           const SizedBox(height: 28),
-          Card(
-            child: Column(
-              children: const [
-                ListTile(
-                  leading: Icon(Icons.badge_outlined),
-                  title: Text('Student ID'),
-                  subtitle: Text('Not connected yet'),
-                ),
-                ListTile(
-                  leading: Icon(Icons.email_outlined),
-                  title: Text('Email'),
-                  subtitle: Text('Not connected yet'),
-                ),
-              ],
-            ),
-          ),
+          Card(child: ListTile(
+            leading: const Icon(Icons.email_outlined),
+            title: const Text('Email'),
+            subtitle: Text(account?.email ?? 'Not signed in'),
+          )),
           const SizedBox(height: 12),
           Card(
             child: Column(
@@ -113,6 +130,13 @@ class ProfileScreen extends ConsumerWidget {
                     ],
                   ),
                 ),
+                if (account != null)
+                  ListTile(
+                    leading: const Icon(Icons.edit_outlined),
+                    title: const Text('Edit name'),
+                    trailing: const Icon(Icons.chevron_right),
+                    onTap: () => _editName(context, ref, account.name),
+                  ),
                 if (account != null)
                   ListTile(
                     leading: const Icon(Icons.lock_outline),

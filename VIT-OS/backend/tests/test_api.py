@@ -62,6 +62,11 @@ class ApiTest(unittest.TestCase):
         alice = register_and_login('alice@example.com')
         self.assertEqual(self.client.get('/api/auth/me', headers=alice).headers['cache-control'], 'no-store')
         bob = register_and_login('bob@example.com')
+        self.assertEqual(self.client.patch('/api/auth/me', headers=alice, json={'name': '  Alice  '}).json()['name'], 'Alice')
+        self.assertEqual(self.client.get('/api/auth/me', headers=bob).json()['name'], 'Student')
+        self.assertEqual(self.client.patch('/api/auth/me', headers=alice, json={'name': '  '}).status_code, 422)
+        self.assertEqual(self.client.patch('/api/auth/me', headers=alice, json={'name': 'Alice', 'email': 'other@example.com'}).status_code, 422)
+        self.assertEqual(self.client.patch('/api/auth/me', json={'name': 'Alice'}).status_code, 401)
         with self.sessions() as db:
             user = db.scalar(select(User).where(User.email == 'alice@example.com'))
             self.assertNotEqual(user.password_hash, 'a strong test password')

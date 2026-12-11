@@ -11,7 +11,7 @@ from sqlalchemy.orm import Session
 
 from database import get_db
 from models import User, UserSession
-from schemas import Login, PasswordChange, Registration, SessionRead, UserRead
+from schemas import Login, PasswordChange, Registration, SessionRead, UserRead, UserUpdate
 
 router = APIRouter(prefix="/api/auth", tags=["authentication"])
 _passwords = PasswordHash.recommended()
@@ -66,6 +66,18 @@ def login(data: Login, db: Session = Depends(get_db)) -> SessionRead:
 @router.get("/me", response_model=UserRead)
 def me(session: UserSession = Depends(current_session), db: Session = Depends(get_db)) -> User:
     return db.get(User, session.user_id)
+
+
+@router.patch("/me", response_model=UserRead)
+def update_me(data: UserUpdate, session: UserSession = Depends(current_session), db: Session = Depends(get_db)) -> User:
+    name = data.name.strip()
+    if not name:
+        raise HTTPException(status_code=422, detail="Name cannot be blank")
+    user = db.get(User, session.user_id)
+    user.name = name
+    db.commit()
+    db.refresh(user)
+    return user
 
 
 @router.post("/logout", status_code=204)

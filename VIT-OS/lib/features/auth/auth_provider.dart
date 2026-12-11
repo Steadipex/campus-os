@@ -75,6 +75,18 @@ class AuthNotifier extends AsyncNotifier<Account?> {
     await login(email, password);
   }
 
+  Future<void> updateName(String name) async {
+    final account = state.value;
+    if (account == null) throw StateError('Not signed in');
+    final response = await ref.read(dioProvider).patch<Map<String, dynamic>>(
+      '/api/auth/me',
+      data: {'name': name},
+      options: Options(headers: {'Authorization': 'Bearer ${account.token}'}),
+    );
+    final user = response.data!;
+    state = AsyncData(Account(token: account.token, name: user['name'] as String, email: user['email'] as String));
+  }
+
   Future<void> logout() async {
     final account = state.value;
     if (account == null) return;
