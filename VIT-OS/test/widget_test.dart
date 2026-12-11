@@ -5,6 +5,7 @@ import 'package:campus_os/main.dart';
 import 'package:dio/dio.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 
 class FakeTimetableRepository extends TimetableRepository {
   FakeTimetableRepository() : super(Dio());
@@ -39,6 +40,7 @@ class FakeTimetableRepository extends TimetableRepository {
 }
 
 void main() {
+  setUp(() => FlutterSecureStorage.setMockInitialValues({}));
   testWidgets('shows the CampusOS timetable', (tester) async {
     await tester.pumpWidget(
       ProviderScope(

@@ -1,4 +1,6 @@
 import 'package:flutter/material.dart';
+import 'package:campus_os/features/auth/auth_provider.dart';
+import 'package:campus_os/features/auth/login_screen.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:campus_os/core/theme/app_theme.dart';
 import 'package:campus_os/features/attendance/presentation/attendance_screen.dart';
@@ -8,6 +10,7 @@ class ProfileScreen extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    final account = ref.watch(authProvider).value;
     return Scaffold(
       appBar: AppBar(title: const Text('Profile')),
       body: ListView(
@@ -51,6 +54,38 @@ class ProfileScreen extends ConsumerWidget {
           Card(
             child: Column(
               children: [
+                ListTile(
+                  leading: const Icon(Icons.account_circle_outlined),
+                  title: Text(account?.name ?? 'Not signed in'),
+                  subtitle: account == null ? null : Text(account.email),
+                  trailing: TextButton(
+                    onPressed: () async {
+                      if (account == null) {
+                        await Navigator.push(
+                          context,
+                          MaterialPageRoute<void>(
+                            builder: (_) => const LoginScreen(),
+                          ),
+                        );
+                      } else {
+                        try {
+                          await ref.read(authProvider.notifier).logout();
+                        } catch (_) {
+                          if (context.mounted) {
+                            ScaffoldMessenger.of(context).showSnackBar(
+                              const SnackBar(
+                                content: Text(
+                                  'Could not sign out. Check your connection and retry.',
+                                ),
+                              ),
+                            );
+                          }
+                        }
+                      }
+                    },
+                    child: Text(account == null ? 'Sign in' : 'Sign out'),
+                  ),
+                ),
                 ListTile(
                   leading: const Icon(Icons.palette_outlined),
                   title: const Text('Appearance'),
