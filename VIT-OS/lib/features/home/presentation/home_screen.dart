@@ -1,67 +1,63 @@
+import 'package:campus_os/features/auth/auth_provider.dart';
+import 'package:campus_os/features/tasks/presentation/tasks_screen.dart';
+import 'package:campus_os/features/timetable/models/timetable_entry.dart';
+import 'package:campus_os/features/timetable/providers/timetable_provider.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-class HomeScreen extends StatelessWidget {
+TimetableEntry? nextClassToday(List<TimetableEntry> entries, DateTime now) {
+  final upcoming = entries.where((entry) {
+    final start = DateTime(now.year, now.month, now.day, entry.startTime.hour, entry.startTime.minute);
+    return start.isAfter(now);
+  }).toList()..sort((a, b) => a.startTime.compareTo(b.startTime));
+  return upcoming.isEmpty ? null : upcoming.first;
+}
+
+class HomeScreen extends ConsumerWidget {
   const HomeScreen({super.key});
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
+    final account = ref.watch(authProvider).value;
+    final now = DateTime.now();
+    const days = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
+    final day = now.weekday <= days.length ? days[now.weekday - 1] : null;
     return Scaffold(
       appBar: AppBar(title: const Text('CampusOS')),
-      body: ListView(
-        padding: const EdgeInsets.all(20),
-        children: [
-          Text('Good morning 👋', style: Theme.of(context).textTheme.headlineSmall?.copyWith(fontWeight: FontWeight.w700)),
-          const SizedBox(height: 6),
-          Text('Here is what is happening on your campus today.', style: Theme.of(context).textTheme.bodyLarge),
-          const SizedBox(height: 24),
-          Card(
-            child: Padding(
-              padding: const EdgeInsets.all(20),
-              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                Text("Today's overview", style: Theme.of(context).textTheme.titleLarge?.copyWith(fontWeight: FontWeight.w700)),
-                const SizedBox(height: 16),
-                const _OverviewRow(icon: Icons.calendar_today_outlined, title: 'Timetable', value: '2 classes'),
-                SizedBox(height: 12),
-                const _OverviewRow(icon: Icons.check_circle_outline, title: 'Tasks', value: '3 pending'),
-                SizedBox(height: 12),
-                const _OverviewRow(icon: Icons.campaign_outlined, title: 'Notices', value: '2 new'),
-              ]),
-            ),
-          ),
-          const SizedBox(height: 16),
-          Text('Quick access', style: Theme.of(context).textTheme.titleLarge?.copyWith(fontWeight: FontWeight.w700)),
+      body: ListView(padding: const EdgeInsets.all(20), children: [
+        Text(account == null ? 'Welcome to CampusOS' : 'Hello, ${account.name}', style: Theme.of(context).textTheme.headlineSmall?.copyWith(fontWeight: FontWeight.w700)),
+        const SizedBox(height: 8),
+        const Text('Timetable information below is demo data, not live VTOP data.'),
+        const SizedBox(height: 24),
+        Card(child: Padding(padding: const EdgeInsets.all(20), child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Text('Today’s classes', style: Theme.of(context).textTheme.titleLarge),
           const SizedBox(height: 12),
-          const Row(children: [
-            Expanded(child: _QuickCard(icon: Icons.calendar_month, label: 'Timetable')),
-            SizedBox(width: 12),
-            Expanded(child: _QuickCard(icon: Icons.menu_book, label: 'Courses')),
-          ]),
-        ],
-      ),
+          if (day == null) const Text('No demo classes scheduled for Sunday.') else ref.watch(timetableProvider(day)).when(
+            loading: () => const CircularProgressIndicator(),
+            error: (_, _) => TextButton(onPressed: () => ref.invalidate(timetableProvider(day)), child: const Text('Could not load timetable. Retry')),
+            data: (entries) {
+              final next = nextClassToday(entries, now);
+              if (entries.isEmpty) return const Text('No classes scheduled today.');
+              if (next == null) return Text('${entries.length} classes today · No upcoming classes today.');
+              final time = TimeOfDay.fromDateTime(next.startTime).format(context);
+              return Text('${entries.length} classes today\nNext: ${next.courseName} at $time · ${next.venue}');
+            },
+          ),
+        ]))),
+        const SizedBox(height: 16),
+        Card(child: Padding(padding: const EdgeInsets.all(20), child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Text('Your tasks', style: Theme.of(context).textTheme.titleLarge),
+          const SizedBox(height: 12),
+          if (account == null) const Text('Sign in to see your tasks.') else ref.watch(tasksProvider).when(
+            loading: () => const CircularProgressIndicator(),
+            error: (_, _) => TextButton(onPressed: () => ref.invalidate(tasksProvider), child: const Text('Could not load tasks. Retry')),
+            data: (tasks) {
+              final pending = tasks.where((task) => task['completed'] == false).length;
+              return Text('$pending pending ${pending == 1 ? 'task' : 'tasks'}');
+            },
+          ),
+        ]))),
+      ]),
     );
   }
-}
-
-class _OverviewRow extends StatelessWidget {
-  const _OverviewRow({required this.icon, required this.title, required this.value});
-  final IconData icon;
-  final String title;
-  final String value;
-
-  @override
-  Widget build(BuildContext context) => Row(children: [
-    Icon(icon, color: Theme.of(context).colorScheme.primary),
-    const SizedBox(width: 12),
-    Expanded(child: Text(title)),
-    Text(value, style: const TextStyle(fontWeight: FontWeight.w600)),
-  ]);
-}
-
-class _QuickCard extends StatelessWidget {
-  const _QuickCard({required this.icon, required this.label});
-  final IconData icon;
-  final String label;
-
-  @override
-  Widget build(BuildContext context) => Card(child: Padding(padding: const EdgeInsets.all(18), child: Column(children: [Icon(icon, size: 28), const SizedBox(height: 8), Text(label)])));
 }

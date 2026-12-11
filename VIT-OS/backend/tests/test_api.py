@@ -55,7 +55,9 @@ class ApiTest(unittest.TestCase):
             return {'Authorization': 'Bearer ' + response.json()['access_token']}
 
         self.assertEqual(self.client.get('/api/tasks').status_code, 401)
+        self.assertEqual(self.client.get('/api/tasks').headers['cache-control'], 'no-store')
         alice = register_and_login('alice@example.com')
+        self.assertEqual(self.client.get('/api/auth/me', headers=alice).headers['cache-control'], 'no-store')
         bob = register_and_login('bob@example.com')
         with self.sessions() as db:
             user = db.scalar(select(User).where(User.email == 'alice@example.com'))

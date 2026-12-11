@@ -66,6 +66,14 @@ app = FastAPI(
 app.include_router(auth_router)
 app.include_router(tasks_router)
 
+
+@app.middleware("http")
+async def prevent_sensitive_response_caching(request, call_next):
+    response = await call_next(request)
+    if request.url.path.startswith(("/api/auth", "/api/tasks")):
+        response.headers["Cache-Control"] = "no-store"
+    return response
+
 # Explicit browser origins; native Flutter clients do not use CORS.
 app.add_middleware(
     CORSMiddleware,
