@@ -46,6 +46,34 @@ class ApiTest(unittest.TestCase):
         self.assertEqual(response.headers['x-content-type-options'], 'nosniff')
         self.assertEqual(response.headers['referrer-policy'], 'no-referrer')
 
+    def test_study_materials_are_private_and_size_limited(self):
+        def sign_in(email):
+            data = {'email': email, 'password': 'test password for materials'}
+            self.assertEqual(self.client.post('/api/auth/register', json={**data, 'name': 'Student'}).status_code, 201)
+            token = self.client.post('/api/auth/login', json=data).json()['access_token']
+            return {'Authorization': f'Bearer {token}', 'Content-Type': 'application/pdf'}
+
+        owner = sign_in('reader@example.com')
+        other = sign_in('other@example.com')
+        params = {'title': 'Lecture notes.pdf'}
+        pdf = b'%PDF-1.7\nfixture\n%%EOF'
+        self.assertEqual(self.client.post('/api/materials', params=params, headers=owner, content=b'fake').status_code, 415)
+        self.assertEqual(self.client.post('/api/materials', params=params, headers=owner, content=pdf + bytes(5 * 1024 * 1024)).status_code, 413)
+        created = self.client.post('/api/materials', params=params, headers=owner, content=pdf)
+        self.assertEqual(created.status_code, 201)
+        self.assertEqual(self.client.get('/api/materials', headers=owner).json(), [created.json()])
+        self.assertEqual(self.client.get('/api/materials', headers=other).json(), [])
+        path = f"/api/materials/{created.json()['id']}"
+        self.assertEqual(self.client.get(f'{path}/pdf').status_code, 401)
+        self.assertEqual(self.client.get(f'{path}/pdf', headers=other).status_code, 404)
+        self.assertEqual(self.client.delete(path, headers=other).status_code, 404)
+        downloaded = self.client.get(f'{path}/pdf', headers=owner)
+        self.assertEqual(downloaded.content, pdf)
+        self.assertEqual(downloaded.headers['content-type'], 'application/pdf')
+        self.assertEqual(downloaded.headers['cache-control'], 'no-store')
+        self.assertEqual(self.client.delete(path, headers=owner).status_code, 204)
+        self.assertEqual(self.client.get(f'{path}/pdf', headers=owner).status_code, 404)
+
     def test_auth_validation_does_not_echo_credentials(self):
         password = 'sensitive example password'
         response = self.client.post('/api/auth/login', json={

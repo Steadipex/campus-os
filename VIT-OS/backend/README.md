@@ -92,6 +92,10 @@ Signed-in users can change their password from Profile. The server verifies the 
 
 Courses store manually entered attendance totals. In Courses, open the course menu and choose **Record attendance**. Apply `alembic upgrade head` before starting the API on an existing migrated database.
 
+Open **Profile → Study materials** to upload and read PDFs. Each account can keep up to 10 PDFs of up to 5 MiB each. The database stores the files, so include materials in database backups and restore tests. For internet-facing deployment, set a 5 MiB request limit on the upload route at the reverse proxy. The API checks the PDF signature and the app renders the document locally.
+
+The dashboard displays in-app reminders for unfinished tasks that are overdue or due within seven calendar days. Open the app to see them.
+
 Login accepts ten attempts per client address per fixed 60-second window. The database shares counters across workers, and blocked requests return HTTP 429 with `Retry-After`. Shared networks share a quota. Behind a reverse proxy, trust forwarded addresses only from the proxy's known addresses and have the proxy replace untrusted incoming forwarding headers. Schedule `python -m login_throttle` against the application database to prune old counters. For public deployments, add edge rate limits for distributed traffic and registration.
 
 Passwords are stored as Argon2 hashes and session tokens as SHA-256 hashes. Flutter stores the bearer token using platform secure storage and restores it through `/api/auth/me`. Release builds require an HTTPS API URL; configure `CAMPUSOS_API_URL` at build time. Before production use, add TLS, login throttling, account verification/recovery, database migrations, session management and security review; the development CORS settings and automatic schema creation are not production configuration. Do not enter real credentials into an HTTP development server. The timetable remains shared demo data, not VTOP data.

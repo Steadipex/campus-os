@@ -3,6 +3,7 @@ import 'package:campus_os/features/auth/auth_provider.dart';
 import 'package:campus_os/features/auth/change_password_screen.dart';
 import 'package:campus_os/features/auth/login_screen.dart';
 import 'package:campus_os/features/exams/exam_screen.dart';
+import 'package:campus_os/features/materials/materials_screen.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:campus_os/core/theme/app_theme.dart';
 import 'package:campus_os/features/attendance/presentation/attendance_screen.dart';
@@ -180,6 +181,13 @@ class ProfileScreen extends ConsumerWidget {
                   title: const Text('Exam schedule'),
                   trailing: const Icon(Icons.chevron_right),
                   onTap: () => Navigator.push(context, MaterialPageRoute<void>(builder: (_) => const ExamScreen())),
+                ),
+                ListTile(
+                  leading: const Icon(Icons.picture_as_pdf_outlined),
+                  title: const Text('Study materials'),
+                  onTap: () => Navigator.of(context).push(MaterialPageRoute<void>(
+                    builder: (_) => const MaterialsScreen(),
+                  )),
                 ),
               ],
             ),

@@ -18,6 +18,7 @@ from auth import router as auth_router
 from tasks import router as tasks_router
 from exams import router as exams_router
 from courses import router as courses_router
+from materials import router as materials_router
 
 
 def initialize_database() -> None:
@@ -72,6 +73,7 @@ app.include_router(auth_router)
 app.include_router(tasks_router)
 app.include_router(exams_router)
 app.include_router(courses_router)
+app.include_router(materials_router)
 
 
 @app.exception_handler(RequestValidationError)
@@ -87,7 +89,7 @@ async def prevent_sensitive_response_caching(request, call_next):
     response = await call_next(request)
     response.headers["X-Content-Type-Options"] = "nosniff"
     response.headers["Referrer-Policy"] = "no-referrer"
-    if request.url.path.startswith(("/api/auth", "/api/tasks", "/api/exams", "/api/courses")):
+    if request.url.path.startswith(("/api/auth", "/api/tasks", "/api/exams", "/api/courses", "/api/materials")):
         response.headers["Cache-Control"] = "no-store"
     return response
 

@@ -1,6 +1,6 @@
 from datetime import date, datetime, time
 
-from sqlalchemy import Boolean, CheckConstraint, Date, DateTime, ForeignKey, String, Time
+from sqlalchemy import Boolean, CheckConstraint, Date, DateTime, ForeignKey, LargeBinary, String, Time
 from sqlalchemy.orm import Mapped, mapped_column
 
 from database import Base
@@ -75,3 +75,13 @@ class LoginWindow(Base):
     client_key: Mapped[str] = mapped_column(String(64), primary_key=True)
     window: Mapped[int] = mapped_column(index=True)
     attempts: Mapped[int]
+
+
+class StudyMaterial(Base):
+    __tablename__ = "study_materials"
+    id: Mapped[int] = mapped_column(primary_key=True)
+    owner_id: Mapped[int] = mapped_column(
+        ForeignKey("users.id", ondelete="CASCADE"), index=True
+    )
+    title: Mapped[str] = mapped_column(String(200))
+    pdf: Mapped[bytes] = mapped_column(LargeBinary)

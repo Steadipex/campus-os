@@ -1,5 +1,6 @@
 import 'package:campus_os/features/auth/auth_provider.dart';
 import 'package:campus_os/features/tasks/presentation/tasks_screen.dart';
+import 'package:campus_os/features/tasks/task_reminders.dart';
 import 'package:campus_os/features/timetable/models/timetable_entry.dart';
 import 'package:campus_os/features/timetable/providers/timetable_provider.dart';
 import 'package:flutter/material.dart';
@@ -53,7 +54,26 @@ class HomeScreen extends ConsumerWidget {
             error: (_, _) => TextButton(onPressed: () => ref.invalidate(tasksProvider), child: const Text('Could not load tasks. Retry')),
             data: (tasks) {
               final pending = tasks.where((task) => task['completed'] == false).length;
-              return Text('$pending pending ${pending == 1 ? 'task' : 'tasks'}');
+              final reminders = taskReminders(tasks, now);
+              return Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text('$pending pending ${pending == 1 ? 'task' : 'tasks'}'),
+                  if (reminders.isNotEmpty) ...[
+                    const SizedBox(height: 12),
+                    const Text('Deadline reminders'),
+                    for (final reminder in reminders.take(5))
+                      ListTile(
+                        contentPadding: EdgeInsets.zero,
+                        leading: Icon(reminder.days < 0 ? Icons.warning_amber : Icons.event_outlined),
+                        title: Text(reminder.title),
+                        subtitle: Text('${reminderLabel(reminder.days)} · ${MaterialLocalizations.of(context).formatMediumDate(reminder.due)}'),
+                      ),
+                    if (reminders.length > 5)
+                      Text('${reminders.length - 5} more in Tasks'),
+                  ],
+                ],
+              );
             },
           ),
         ]))),
