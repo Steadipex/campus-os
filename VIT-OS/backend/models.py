@@ -43,3 +43,12 @@ class Task(Base):
     title: Mapped[str] = mapped_column(String(200))
     completed: Mapped[bool] = mapped_column(Boolean, default=False)
     due_date: Mapped[date | None] = mapped_column(Date, nullable=True)
+
+
+class Exam(Base):
+    __tablename__ = "exams"
+    id: Mapped[int] = mapped_column(primary_key=True)
+    owner_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), index=True)
+    title: Mapped[str] = mapped_column(String(200))
+    exam_date: Mapped[date] = mapped_column(Date)
+    venue: Mapped[str] = mapped_column(String(100), default="")

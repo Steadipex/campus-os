@@ -69,3 +69,15 @@ class TaskRead(BaseModel):
     title: str
     completed: bool
     due_date: date | None
+
+
+class ExamCreate(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    title: str = Field(min_length=1, max_length=200)
+    exam_date: date
+    venue: str = Field(default="", max_length=100)
+
+
+class ExamRead(ExamCreate):
+    model_config = ConfigDict(from_attributes=True)
+    id: int

@@ -13,6 +13,7 @@ from models import TimetableEntry
 from schemas import TimetableEntryRead
 from auth import router as auth_router
 from tasks import router as tasks_router
+from exams import router as exams_router
 
 
 def initialize_database() -> None:
@@ -65,6 +66,7 @@ app = FastAPI(
 )
 app.include_router(auth_router)
 app.include_router(tasks_router)
+app.include_router(exams_router)
 
 
 @app.middleware("http")
@@ -72,7 +74,7 @@ async def prevent_sensitive_response_caching(request, call_next):
     response = await call_next(request)
     response.headers["X-Content-Type-Options"] = "nosniff"
     response.headers["Referrer-Policy"] = "no-referrer"
-    if request.url.path.startswith(("/api/auth", "/api/tasks")):
+    if request.url.path.startswith(("/api/auth", "/api/tasks", "/api/exams")):
         response.headers["Cache-Control"] = "no-store"
     return response
 

@@ -17,7 +17,7 @@ class MigrationTest(unittest.TestCase):
             subprocess.run([sys.executable, "-m", "alembic", "upgrade", "head"], env=environment, check=True)
             engine = create_engine(url)
             try:
-                self.assertTrue({"users", "user_sessions", "tasks", "timetable_entries"}.issubset(inspect(engine).get_table_names()))
+                self.assertTrue({"users", "user_sessions", "tasks", "timetable_entries", "exams"}.issubset(inspect(engine).get_table_names()))
                 self.assertIn("due_date", {column['name'] for column in inspect(engine).get_columns('tasks')})
             finally:
                 engine.dispose()
