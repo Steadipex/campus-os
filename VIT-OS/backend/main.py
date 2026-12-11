@@ -1,4 +1,5 @@
 from contextlib import asynccontextmanager
+import os
 from datetime import time
 from typing import Literal
 
@@ -65,13 +66,13 @@ app = FastAPI(
 app.include_router(auth_router)
 app.include_router(tasks_router)
 
-# Development configuration. Restrict these origins before production deployment.
+# Explicit browser origins; native Flutter clients do not use CORS.
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=["*"],
+    allow_origins=[origin.strip() for origin in os.getenv("CORS_ORIGINS", "http://localhost:8080,http://127.0.0.1:8080").split(",") if origin.strip()],
     allow_credentials=False,
-    allow_methods=["*"],
-    allow_headers=["*"],
+    allow_methods=["GET", "POST", "PATCH", "DELETE"],
+    allow_headers=["Authorization", "Content-Type"],
 )
 
 

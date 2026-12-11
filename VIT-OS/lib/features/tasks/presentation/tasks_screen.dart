@@ -8,13 +8,22 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 final tasksProvider = FutureProvider.autoDispose<List<dynamic>>((ref) async {
   final account = ref.watch(authProvider).value;
   if (account == null) return [];
-  final response = await ref
-      .watch(dioProvider)
-      .get<List<dynamic>>(
-        '/api/tasks',
-        options: Options(headers: {'Authorization': 'Bearer ${account.token}'}),
-      );
-  return response.data ?? [];
+  try {
+    final response = await ref
+        .watch(dioProvider)
+        .get<List<dynamic>>(
+          '/api/tasks',
+          options: Options(
+            headers: {'Authorization': 'Bearer ${account.token}'},
+          ),
+        );
+    return response.data ?? [];
+  } on DioException catch (error) {
+    if (error.response?.statusCode == 401) {
+      await ref.read(authProvider.notifier).clearExpiredSession();
+    }
+    rethrow;
+  }
 });
 
 class TasksScreen extends ConsumerWidget {
@@ -51,7 +60,10 @@ class TasksScreen extends ConsumerWidget {
         );
       }
       ref.invalidate(tasksProvider);
-    } catch (_) {
+    } on DioException catch (error) {
+      if (error.response?.statusCode == 401) {
+        await ref.read(authProvider.notifier).clearExpiredSession();
+      }
       if (context.mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           const SnackBar(

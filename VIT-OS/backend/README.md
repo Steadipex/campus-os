@@ -57,6 +57,21 @@ Try `Tuesday`; an empty JSON list is expected because the demo data only contain
 
 Never commit your real `.env` file or database password. The repository ignores `.env` files.
 
+### Docker development setup
+
+From `VIT-OS` with Docker Desktop running, set a strong URL-safe alphanumeric development password and start the database first:
+
+```powershell
+$env:POSTGRES_PASSWORD = 'choose-a-long-local-password'
+docker compose up -d db
+docker compose run --rm api alembic upgrade head
+docker compose up -d api
+```
+
+The API is bound to `127.0.0.1:8000`; use a TLS reverse proxy for remote access. Set `CORS_ORIGINS` to a comma-separated list of trusted browser origins when deploying. The Compose setup and PostgreSQL migration have not yet been tested on a machine with Docker.
+
+The initial migration is for a **new empty database**. Existing databases created by earlier versions must be backed up and their schema compared before any Alembic baseline/stamp; do not run the initial migration blindly over existing tables. The development server still creates missing tables and demo timetable data on startup; schema changes must be managed by migrations for deployment.
+
 ## Endpoint
 
 `GET /api/timetable?day=Monday`

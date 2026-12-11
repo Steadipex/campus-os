@@ -93,4 +93,9 @@ class AuthNotifier extends AsyncNotifier<Account?> {
     await ref.read(secureStorageProvider).delete(key: _key);
     state = const AsyncData(null);
   }
+
+  Future<void> clearExpiredSession() async {
+    await ref.read(secureStorageProvider).delete(key: _key);
+    state = const AsyncData(null);
+  }
 }
