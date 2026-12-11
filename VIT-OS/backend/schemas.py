@@ -52,7 +52,10 @@ class TaskCreate(BaseModel):
 
 
 class TaskUpdate(BaseModel):
-    completed: bool
+    model_config = ConfigDict(extra="forbid")
+    completed: bool | None = None
+    title: str | None = Field(default=None, min_length=1, max_length=200)
+    due_date: date | None = None
 
 
 class TaskRead(BaseModel):

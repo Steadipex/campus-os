@@ -70,6 +70,8 @@ app.include_router(tasks_router)
 @app.middleware("http")
 async def prevent_sensitive_response_caching(request, call_next):
     response = await call_next(request)
+    response.headers["X-Content-Type-Options"] = "nosniff"
+    response.headers["Referrer-Policy"] = "no-referrer"
     if request.url.path.startswith(("/api/auth", "/api/tasks")):
         response.headers["Cache-Control"] = "no-store"
     return response

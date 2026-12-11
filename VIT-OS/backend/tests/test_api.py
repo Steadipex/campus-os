@@ -39,7 +39,10 @@ class ApiTest(unittest.TestCase):
         self.engine.dispose()
 
     def test_health(self):
-        self.assertEqual(self.client.get('/health').json(), {'status': 'ok'})
+        response = self.client.get('/health')
+        self.assertEqual(response.json(), {'status': 'ok'})
+        self.assertEqual(response.headers['x-content-type-options'], 'nosniff')
+        self.assertEqual(response.headers['referrer-policy'], 'no-referrer')
 
     def test_timetable_filters_and_validates_day(self):
         self.assertEqual(self.client.get('/api/timetable', params={'day': 'Monday'}).json()[0]['course_code'], 'TEST')
@@ -71,6 +74,12 @@ class ApiTest(unittest.TestCase):
         self.assertEqual(self.client.post('/api/tasks', headers=alice, json={'title': 'Bad date', 'due_date': 'not-a-date'}).status_code, 422)
         self.assertEqual(self.client.get('/api/tasks', headers=bob).json(), [])
         self.assertEqual(self.client.patch(f"/api/tasks/{created['id']}", headers=bob, json={'completed': True}).status_code, 404)
+        self.assertEqual(self.client.patch(f"/api/tasks/{created['id']}", headers=bob, json={'title': 'Hijacked'}).status_code, 404)
+        self.assertEqual(self.client.patch(f"/api/tasks/{created['id']}", headers=alice, json={'title': '   '}).status_code, 422)
+        self.assertEqual(self.client.patch(f"/api/tasks/{created['id']}", headers=alice, json={'owner_id': 42}).status_code, 422)
+        updated = self.client.patch(f"/api/tasks/{created['id']}", headers=alice, json={'title': ' Revised ', 'due_date': None}).json()
+        self.assertEqual(updated['title'], 'Revised')
+        self.assertIsNone(updated['due_date'])
         self.assertTrue(self.client.patch(f"/api/tasks/{created['id']}", headers=alice, json={'completed': True}).json()['completed'])
         self.assertEqual(self.client.post('/api/auth/logout', headers=alice).status_code, 204)
         self.assertEqual(self.client.get('/api/tasks', headers=alice).status_code, 401)

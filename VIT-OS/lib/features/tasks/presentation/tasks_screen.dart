@@ -46,14 +46,15 @@ class TasksScreen extends ConsumerWidget {
     );
     try {
       if (title != null) {
-        await dio.post<void>(
-          '/api/tasks',
-          data: {
-            'title': title,
-            'due_date': dueDate?.toIso8601String().substring(0, 10),
-          },
-          options: options,
-        );
+        final data = {
+          'title': title,
+          'due_date': dueDate?.toIso8601String().substring(0, 10),
+        };
+        if (id == null) {
+          await dio.post<void>('/api/tasks', data: data, options: options);
+        } else {
+          await dio.patch<void>('/api/tasks/$id', data: data, options: options);
+        }
       } else if (delete) {
         await dio.delete<void>('/api/tasks/$id', options: options);
       } else {
@@ -78,14 +79,14 @@ class TasksScreen extends ConsumerWidget {
     }
   }
 
-  Future<void> _add(BuildContext context, WidgetRef ref) async {
-    final controller = TextEditingController();
-    DateTime? dueDate;
+  Future<void> _add(BuildContext context, WidgetRef ref, {Map<String, dynamic>? task}) async {
+    final controller = TextEditingController(text: task?['title'] as String?);
+    DateTime? dueDate = task?['due_date'] == null ? null : DateTime.tryParse(task!['due_date'] as String);
     final title = await showDialog<String>(
       context: context,
       builder: (context) => StatefulBuilder(
         builder: (context, setDialogState) => AlertDialog(
-          title: const Text('New task'),
+          title: Text(task == null ? 'New task' : 'Edit task'),
           content: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
@@ -101,8 +102,8 @@ class TasksScreen extends ConsumerWidget {
                   final selected = await showDatePicker(
                     context: context,
                     initialDate: dueDate ?? now,
-                    firstDate: DateTime(now.year - 1),
-                    lastDate: DateTime(now.year + 10),
+                    firstDate: DateTime(2000),
+                    lastDate: DateTime(2100),
                   );
                   if (selected != null) {
                     setDialogState(() => dueDate = selected);
@@ -115,6 +116,8 @@ class TasksScreen extends ConsumerWidget {
                       : 'Due ${MaterialLocalizations.of(context).formatMediumDate(dueDate!)}',
                 ),
               ),
+              if (dueDate != null)
+                TextButton(onPressed: () => setDialogState(() => dueDate = null), child: const Text('Remove due date')),
             ],
           ),
           actions: [
@@ -124,7 +127,7 @@ class TasksScreen extends ConsumerWidget {
             ),
             FilledButton(
               onPressed: () => Navigator.pop(context, controller.text.trim()),
-              child: const Text('Add'),
+              child: Text(task == null ? 'Add' : 'Save'),
             ),
           ],
         ),
@@ -132,7 +135,7 @@ class TasksScreen extends ConsumerWidget {
     );
     controller.dispose();
     if (context.mounted && title != null && title.isNotEmpty) {
-      await _change(context, ref, title: title, dueDate: dueDate);
+      await _change(context, ref, title: title, dueDate: dueDate, id: task?['id'] as int?);
     }
   }
 
@@ -206,15 +209,12 @@ class TasksScreen extends ConsumerWidget {
                               id: task['id'] as int,
                               completed: value ?? false,
                             ),
-                            secondary: IconButton(
-                              icon: const Icon(Icons.delete_outline),
-                              tooltip: 'Delete task',
-                              onPressed: () => _change(
-                                context,
-                                ref,
-                                id: task['id'] as int,
-                                delete: true,
-                              ),
+                            secondary: Row(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                IconButton(icon: const Icon(Icons.edit_outlined), tooltip: 'Edit task', onPressed: () => _add(context, ref, task: task)),
+                                IconButton(icon: const Icon(Icons.delete_outline), tooltip: 'Delete task', onPressed: () => _change(context, ref, id: task['id'] as int, delete: true)),
+                              ],
                             ),
                           );
                         },

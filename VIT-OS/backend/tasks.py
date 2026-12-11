@@ -37,7 +37,20 @@ def owned_task(task_id: int, session: UserSession, db: Session) -> Task:
 @router.patch("/{task_id}", response_model=TaskRead)
 def update_task(task_id: int, data: TaskUpdate, session: UserSession = Depends(current_session), db: Session = Depends(get_db)) -> Task:
     task = owned_task(task_id, session, db)
-    task.completed = data.completed
+    changes = data.model_dump(exclude_unset=True)
+    if not changes:
+        raise HTTPException(status_code=422, detail="No changes provided")
+    if "title" in changes:
+        title = changes["title"]
+        if title is None or not title.strip():
+            raise HTTPException(status_code=422, detail="Title cannot be blank")
+        task.title = title.strip()
+    if "completed" in changes:
+        if changes["completed"] is None:
+            raise HTTPException(status_code=422, detail="Completion cannot be null")
+        task.completed = changes["completed"]
+    if "due_date" in changes:
+        task.due_date = changes["due_date"]
     db.commit()
     db.refresh(task)
     return task
