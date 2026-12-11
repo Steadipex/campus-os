@@ -88,5 +88,7 @@ The route queries the database, sorts classes by start time, and returns JSON va
 
 `POST /api/auth/register` accepts `name`, `email`, and a password of at least 12 characters. `POST /api/auth/login` returns a seven-day bearer token; supply it as `Authorization: Bearer <token>` to `/api/auth/me` and `/api/tasks`. `POST /api/auth/logout` revokes the current token. Tasks support GET, POST, PATCH and DELETE and are scoped to the signed-in account.
 
+Signed-in users can change their password from Profile. The server verifies the current password and revokes all sessions on success, requiring every device to sign in again. This is not an account recovery flow.
+
 Passwords are stored as Argon2 hashes and session tokens as SHA-256 hashes. Flutter stores the bearer token using platform secure storage and restores it through `/api/auth/me`. Release builds require an HTTPS API URL; configure `CAMPUSOS_API_URL` at build time. Before production use, add TLS, login throttling, account verification/recovery, database migrations, session management and security review; the development CORS settings and automatic schema creation are not production configuration. Do not enter real credentials into an HTTP development server. The timetable remains shared demo data, not VTOP data.
 

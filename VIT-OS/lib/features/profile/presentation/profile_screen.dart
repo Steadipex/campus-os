@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:campus_os/features/auth/auth_provider.dart';
+import 'package:campus_os/features/auth/change_password_screen.dart';
 import 'package:campus_os/features/auth/login_screen.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:campus_os/core/theme/app_theme.dart';
@@ -112,6 +113,13 @@ class ProfileScreen extends ConsumerWidget {
                     ],
                   ),
                 ),
+                if (account != null)
+                  ListTile(
+                    leading: const Icon(Icons.lock_outline),
+                    title: const Text('Change password'),
+                    trailing: const Icon(Icons.chevron_right),
+                    onTap: () => Navigator.push(context, MaterialPageRoute<void>(builder: (_) => const ChangePasswordScreen())),
+                  ),
                 ListTile(
                   leading: const Icon(Icons.calculate_outlined),
                   title: const Text('Attendance calculator'),

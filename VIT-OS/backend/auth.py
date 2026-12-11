@@ -5,13 +5,13 @@ from datetime import datetime, timedelta, timezone
 from fastapi import APIRouter, Depends, HTTPException, status
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 from pwdlib import PasswordHash
-from sqlalchemy import select
+from sqlalchemy import delete, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from database import get_db
 from models import User, UserSession
-from schemas import Login, Registration, SessionRead, UserRead
+from schemas import Login, PasswordChange, Registration, SessionRead, UserRead
 
 router = APIRouter(prefix="/api/auth", tags=["authentication"])
 _passwords = PasswordHash.recommended()
@@ -71,4 +71,14 @@ def me(session: UserSession = Depends(current_session), db: Session = Depends(ge
 @router.post("/logout", status_code=204)
 def logout(session: UserSession = Depends(current_session), db: Session = Depends(get_db)) -> None:
     db.delete(session)
+    db.commit()
+
+
+@router.post("/change-password", status_code=204)
+def change_password(data: PasswordChange, session: UserSession = Depends(current_session), db: Session = Depends(get_db)) -> None:
+    user = db.get(User, session.user_id)
+    if user is None or not _passwords.verify(data.current_password, user.password_hash):
+        raise HTTPException(status_code=401, detail="Invalid current password")
+    user.password_hash = _passwords.hash(data.new_password)
+    db.execute(delete(UserSession).where(UserSession.user_id == user.id))
     db.commit()

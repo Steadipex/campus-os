@@ -82,6 +82,20 @@ class ApiTest(unittest.TestCase):
             db.commit()
         self.assertEqual(self.client.get('/api/tasks', headers=bob).status_code, 401)
 
+    def test_password_change_revokes_all_sessions(self):
+        credentials = {'email': 'student@example.com', 'password': 'original password 123'}
+        self.assertEqual(self.client.post('/api/auth/register', json={**credentials, 'name': 'Student'}).status_code, 201)
+        first = self.client.post('/api/auth/login', json=credentials).json()['access_token']
+        second = self.client.post('/api/auth/login', json=credentials).json()['access_token']
+        headers = {'Authorization': f'Bearer {first}'}
+        self.assertEqual(self.client.post('/api/auth/change-password', headers=headers, json={'current_password': 'incorrect', 'new_password': 'new secure password'}).status_code, 401)
+        self.assertEqual(self.client.get('/api/auth/me', headers=headers).status_code, 200)
+        self.assertEqual(self.client.post('/api/auth/change-password', headers=headers, json={'current_password': credentials['password'], 'new_password': 'new secure password'}).status_code, 204)
+        for token in (first, second):
+            self.assertEqual(self.client.get('/api/auth/me', headers={'Authorization': f'Bearer {token}'}).status_code, 401)
+        self.assertEqual(self.client.post('/api/auth/login', json=credentials).status_code, 401)
+        self.assertEqual(self.client.post('/api/auth/login', json={'email': credentials['email'], 'password': 'new secure password'}).status_code, 200)
+
 
 if __name__ == '__main__':
     unittest.main()
