@@ -1,6 +1,6 @@
 from datetime import time
 
-from pydantic import BaseModel, ConfigDict
+from pydantic import BaseModel, ConfigDict, EmailStr, Field
 
 
 class TimetableEntryRead(BaseModel):
@@ -15,3 +15,42 @@ class TimetableEntryRead(BaseModel):
     day: str
     start_time: time
     end_time: time
+
+
+class Registration(BaseModel):
+    name: str = Field(min_length=1, max_length=120)
+    email: EmailStr
+    password: str = Field(min_length=12, max_length=128)
+
+
+class Login(BaseModel):
+    email: EmailStr
+    password: str = Field(max_length=128)
+
+
+class UserRead(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+    id: int
+    name: str
+    email: EmailStr
+
+
+class SessionRead(BaseModel):
+    access_token: str
+    token_type: str = "bearer"
+    user: UserRead
+
+
+class TaskCreate(BaseModel):
+    title: str = Field(min_length=1, max_length=200)
+
+
+class TaskUpdate(BaseModel):
+    completed: bool
+
+
+class TaskRead(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+    id: int
+    title: str
+    completed: bool

@@ -69,3 +69,9 @@ The route queries the database, sorts classes by start time, and returns JSON va
 2. Replace development demo rows with user-specific timetable data.
 3. Add authentication and authorization before storing private student information.
 4. Keep any future VTOP integration isolated behind the backend and use only authorized access.
+# Authentication and personal tasks (development API)
+
+`POST /api/auth/register` accepts `name`, `email`, and a password of at least 12 characters. `POST /api/auth/login` returns a seven-day bearer token; supply it as `Authorization: Bearer <token>` to `/api/auth/me` and `/api/tasks`. `POST /api/auth/logout` revokes the current token. Tasks support GET, POST, PATCH and DELETE and are scoped to the signed-in account.
+
+Passwords are stored as Argon2 hashes and session tokens as SHA-256 hashes. The Flutter app does not yet expose these endpoints or persist tokens. Before production use, add TLS, login throttling, account verification/recovery, database migrations, session management and security review; the development CORS settings and automatic schema creation are not production configuration. Do not enter real credentials into an HTTP development server. The timetable remains shared demo data, not VTOP data.
+

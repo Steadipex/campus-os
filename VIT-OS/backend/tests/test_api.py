@@ -45,6 +45,25 @@ class ApiTest(unittest.TestCase):
         self.assertEqual(self.client.get('/api/timetable', params={'day': 'Tuesday'}).json(), [])
         self.assertEqual(self.client.get('/api/timetable', params={'day': 'Invalid'}).status_code, 422)
 
+    def test_authentication_and_task_isolation(self):
+        def register_and_login(email):
+            credentials = {'email': email, 'password': 'a strong test password'}
+            self.assertEqual(self.client.post('/api/auth/register', json={**credentials, 'name': 'Student'}).status_code, 201)
+            response = self.client.post('/api/auth/login', json=credentials)
+            self.assertEqual(response.status_code, 200)
+            return {'Authorization': 'Bearer ' + response.json()['access_token']}
+
+        self.assertEqual(self.client.get('/api/tasks').status_code, 401)
+        alice = register_and_login('alice@example.com')
+        bob = register_and_login('bob@example.com')
+        self.assertEqual(self.client.post('/api/auth/login', json={'email': 'alice@example.com', 'password': 'incorrect'}).status_code, 401)
+        created = self.client.post('/api/tasks', headers=alice, json={'title': 'Study'}).json()
+        self.assertEqual(self.client.get('/api/tasks', headers=bob).json(), [])
+        self.assertEqual(self.client.patch(f"/api/tasks/{created['id']}", headers=bob, json={'completed': True}).status_code, 404)
+        self.assertTrue(self.client.patch(f"/api/tasks/{created['id']}", headers=alice, json={'completed': True}).json()['completed'])
+        self.assertEqual(self.client.post('/api/auth/logout', headers=alice).status_code, 204)
+        self.assertEqual(self.client.get('/api/tasks', headers=alice).status_code, 401)
+
 
 if __name__ == '__main__':
     unittest.main()

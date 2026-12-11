@@ -10,6 +10,8 @@ from sqlalchemy.orm import Session
 from database import Base, engine, get_db
 from models import TimetableEntry
 from schemas import TimetableEntryRead
+from auth import router as auth_router
+from tasks import router as tasks_router
 
 
 def initialize_database() -> None:
@@ -60,6 +62,8 @@ app = FastAPI(
     version="0.2.0",
     lifespan=lifespan,
 )
+app.include_router(auth_router)
+app.include_router(tasks_router)
 
 # Development configuration. Restrict these origins before production deployment.
 app.add_middleware(
