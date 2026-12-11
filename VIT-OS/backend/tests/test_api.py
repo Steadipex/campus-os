@@ -46,6 +46,33 @@ class ApiTest(unittest.TestCase):
         self.assertEqual(response.headers['x-content-type-options'], 'nosniff')
         self.assertEqual(response.headers['referrer-policy'], 'no-referrer')
 
+    def test_recovery_codes_are_private_expiring_and_single_use(self):
+        email = 'recovery@example.com'
+        old_password = 'original test password'
+        credentials = {'email': email, 'password': old_password}
+        self.assertEqual(self.client.post('/api/auth/register', json={**credentials, 'name': 'Student'}).status_code, 201)
+        token = self.client.post('/api/auth/login', json=credentials).json()['access_token']
+        self.assertEqual(self.client.post('/api/auth/recovery/request', json={'email': email}).status_code, 503)
+        with patch.dict(os.environ, {'SMTP_HOST': 'smtp.example.com', 'SMTP_FROM': 'campus@example.com'}), \
+             patch('recovery.SessionLocal', self.sessions), \
+             patch('recovery.send_recovery_email') as send, \
+             patch('recovery.time', return_value=10000):
+            response = self.client.post('/api/auth/recovery/request', json={'email': email})
+            unknown = self.client.post('/api/auth/recovery/request', json={'email': 'unknown@example.com'})
+            self.assertEqual(response.status_code, 202)
+            self.assertEqual(response.json(), unknown.json())
+            send.assert_called_once()
+            code = send.call_args.args[-1]
+            self.assertNotIn(code, response.text)
+            payload = {'code': code, 'new_password': 'a different test password'}
+            with patch('recovery.time', return_value=10901):
+                self.assertEqual(self.client.post('/api/auth/recovery/confirm', json=payload).status_code, 400)
+            self.assertEqual(self.client.post('/api/auth/recovery/confirm', json=payload).status_code, 204)
+            self.assertEqual(self.client.post('/api/auth/recovery/confirm', json=payload).status_code, 400)
+        self.assertEqual(self.client.get('/api/auth/me', headers={'Authorization': f'Bearer {token}'}).status_code, 401)
+        self.assertEqual(self.client.post('/api/auth/login', json=credentials).status_code, 401)
+        self.assertEqual(self.client.post('/api/auth/login', json={'email': email, 'password': payload['new_password']}).status_code, 200)
+
     def test_study_materials_are_private_and_size_limited(self):
         def sign_in(email):
             data = {'email': email, 'password': 'test password for materials'}

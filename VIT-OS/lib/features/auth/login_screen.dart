@@ -1,4 +1,5 @@
 import 'package:campus_os/features/auth/auth_provider.dart';
+import 'package:campus_os/features/auth/recovery_screen.dart';
 import 'package:dio/dio.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -127,6 +128,19 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                     : 'Create an account',
               ),
             ),
+            if (!_register)
+              TextButton(
+                onPressed: _busy ? null : () async {
+                  final reset = await Navigator.of(context).push<bool>(
+                    MaterialPageRoute(builder: (_) => const RecoveryScreen()),
+                  );
+                  if (reset == true && mounted) {
+                    _password.clear();
+                    setState(() => _error = 'Password reset. Sign in with your new password.');
+                  }
+                },
+                child: const Text('Forgot password?'),
+              ),
           ],
         ),
       ),

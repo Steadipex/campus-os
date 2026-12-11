@@ -85,3 +85,12 @@ class StudyMaterial(Base):
     )
     title: Mapped[str] = mapped_column(String(200))
     pdf: Mapped[bytes] = mapped_column(LargeBinary)
+
+
+class PasswordReset(Base):
+    __tablename__ = "password_resets"
+    token_hash: Mapped[str] = mapped_column(String(64), primary_key=True)
+    user_id: Mapped[int] = mapped_column(
+        ForeignKey("users.id", ondelete="CASCADE"), index=True
+    )
+    expires_at: Mapped[int]

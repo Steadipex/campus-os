@@ -4,6 +4,7 @@ import 'package:campus_os/features/auth/change_password_screen.dart';
 import 'package:campus_os/features/auth/login_screen.dart';
 import 'package:campus_os/features/exams/exam_screen.dart';
 import 'package:campus_os/features/materials/materials_screen.dart';
+import 'package:campus_os/features/tasks/deadline_notifications.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:campus_os/core/theme/app_theme.dart';
 import 'package:campus_os/features/attendance/presentation/attendance_screen.dart';
@@ -138,6 +139,23 @@ class ProfileScreen extends ConsumerWidget {
                     title: const Text('Edit name'),
                     trailing: const Icon(Icons.chevron_right),
                     onTap: () => _editName(context, ref, account.name),
+                  ),
+                if (supportsDeadlineNotifications && account != null)
+                  SwitchListTile(
+                    title: const Text('Task notifications'),
+                    subtitle: const Text('Around 9 AM on the due date, with device permission.'),
+                    value: ref.watch(deadlineSettingsProvider).value ?? false,
+                    onChanged: (enabled) async {
+                      try {
+                        await ref.read(deadlineSettingsProvider.notifier).setEnabled(enabled);
+                      } catch (_) {
+                        if (context.mounted) {
+                          ScaffoldMessenger.of(context).showSnackBar(
+                            const SnackBar(content: Text('Could not update notification settings.')),
+                          );
+                        }
+                      }
+                    },
                   ),
                 if (account != null)
                   ListTile(

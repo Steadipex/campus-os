@@ -19,6 +19,7 @@ from tasks import router as tasks_router
 from exams import router as exams_router
 from courses import router as courses_router
 from materials import router as materials_router
+from recovery import router as recovery_router
 
 
 def initialize_database() -> None:
@@ -74,6 +75,7 @@ app.include_router(tasks_router)
 app.include_router(exams_router)
 app.include_router(courses_router)
 app.include_router(materials_router)
+app.include_router(recovery_router)
 
 
 @app.exception_handler(RequestValidationError)

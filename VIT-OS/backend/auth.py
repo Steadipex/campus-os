@@ -11,7 +11,7 @@ from sqlalchemy.orm import Session
 
 from database import get_db
 from login_throttle import reserve_attempt
-from models import User, UserSession
+from models import PasswordReset, User, UserSession
 from schemas import Login, PasswordChange, Registration, SessionRead, UserRead, UserUpdate
 
 router = APIRouter(prefix="/api/auth", tags=["authentication"])
@@ -59,6 +59,10 @@ def login(data: Login, request: Request, db: Session = Depends(get_db)) -> Sessi
     valid = _passwords.verify(data.password, user.password_hash if user else _dummy_hash)
     if user is None or not valid:
         raise HTTPException(status_code=401, detail="Invalid email or password")
+    verified_hash = user.password_hash
+    user = db.scalar(select(User).where(User.id == user.id).with_for_update().execution_options(populate_existing=True))
+    if user is None or user.password_hash != verified_hash:
+        raise HTTPException(status_code=401, detail="Invalid email or password")
     token = secrets.token_urlsafe(32)
     db.add(UserSession(user_id=user.id, token_hash=token_hash(token), expires_at=datetime.now(timezone.utc) + timedelta(days=7)))
     db.commit()
@@ -90,10 +94,11 @@ def logout(session: UserSession = Depends(current_session), db: Session = Depend
 
 @router.post("/change-password", status_code=204)
 def change_password(data: PasswordChange, session: UserSession = Depends(current_session), db: Session = Depends(get_db)) -> None:
-    user = db.get(User, session.user_id)
+    user = db.scalar(select(User).where(User.id == session.user_id).with_for_update())
     if user is None or not _passwords.verify(data.current_password, user.password_hash):
         raise HTTPException(status_code=401, detail="Invalid current password")
     user.password_hash = _passwords.hash(data.new_password)
+    db.execute(delete(PasswordReset).where(PasswordReset.user_id == user.id))
     db.execute(delete(UserSession).where(UserSession.user_id == user.id))
     db.commit()
 

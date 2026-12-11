@@ -22,6 +22,7 @@ class MigrationTest(unittest.TestCase):
                 self.assertIn("courses", inspect(engine).get_table_names())
                 self.assertIn("login_windows", inspect(engine).get_table_names())
                 self.assertIn("study_materials", inspect(engine).get_table_names())
+                self.assertIn("password_resets", inspect(engine).get_table_names())
                 self.assertEqual(
                     {column["name"] for column in inspect(engine).get_columns("courses")}
                     & {"attended", "held"},
