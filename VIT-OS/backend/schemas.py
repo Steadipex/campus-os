@@ -1,4 +1,4 @@
-from datetime import time
+from datetime import date, time
 
 from pydantic import BaseModel, ConfigDict, EmailStr, Field
 
@@ -43,6 +43,7 @@ class SessionRead(BaseModel):
 
 class TaskCreate(BaseModel):
     title: str = Field(min_length=1, max_length=200)
+    due_date: date | None = None
 
 
 class TaskUpdate(BaseModel):
@@ -54,3 +55,4 @@ class TaskRead(BaseModel):
     id: int
     title: str
     completed: bool
+    due_date: date | None

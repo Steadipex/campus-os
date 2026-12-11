@@ -20,7 +20,7 @@ def create_task(data: TaskCreate, session: UserSession = Depends(current_session
     title = data.title.strip()
     if not title:
         raise HTTPException(status_code=422, detail="Title cannot be blank")
-    task = Task(owner_id=session.user_id, title=title, completed=False)
+    task = Task(owner_id=session.user_id, title=title, completed=False, due_date=data.due_date)
     db.add(task)
     db.commit()
     db.refresh(task)

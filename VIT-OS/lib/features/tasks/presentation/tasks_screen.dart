@@ -33,6 +33,7 @@ class TasksScreen extends ConsumerWidget {
     BuildContext context,
     WidgetRef ref, {
     String? title,
+    DateTime? dueDate,
     int? id,
     bool? completed,
     bool delete = false,
@@ -47,7 +48,10 @@ class TasksScreen extends ConsumerWidget {
       if (title != null) {
         await dio.post<void>(
           '/api/tasks',
-          data: {'title': title},
+          data: {
+            'title': title,
+            'due_date': dueDate?.toIso8601String().substring(0, 10),
+          },
           options: options,
         );
       } else if (delete) {
@@ -76,31 +80,59 @@ class TasksScreen extends ConsumerWidget {
 
   Future<void> _add(BuildContext context, WidgetRef ref) async {
     final controller = TextEditingController();
+    DateTime? dueDate;
     final title = await showDialog<String>(
       context: context,
-      builder: (context) => AlertDialog(
-        title: const Text('New task'),
-        content: TextField(
-          controller: controller,
-          autofocus: true,
-          maxLength: 200,
-          decoration: const InputDecoration(labelText: 'Task title'),
+      builder: (context) => StatefulBuilder(
+        builder: (context, setDialogState) => AlertDialog(
+          title: const Text('New task'),
+          content: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              TextField(
+                controller: controller,
+                autofocus: true,
+                maxLength: 200,
+                decoration: const InputDecoration(labelText: 'Task title'),
+              ),
+              TextButton.icon(
+                onPressed: () async {
+                  final now = DateTime.now();
+                  final selected = await showDatePicker(
+                    context: context,
+                    initialDate: dueDate ?? now,
+                    firstDate: DateTime(now.year - 1),
+                    lastDate: DateTime(now.year + 10),
+                  );
+                  if (selected != null) {
+                    setDialogState(() => dueDate = selected);
+                  }
+                },
+                icon: const Icon(Icons.event_outlined),
+                label: Text(
+                  dueDate == null
+                      ? 'Add due date (optional)'
+                      : 'Due ${MaterialLocalizations.of(context).formatMediumDate(dueDate!)}',
+                ),
+              ),
+            ],
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(context),
+              child: const Text('Cancel'),
+            ),
+            FilledButton(
+              onPressed: () => Navigator.pop(context, controller.text.trim()),
+              child: const Text('Add'),
+            ),
+          ],
         ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(context),
-            child: const Text('Cancel'),
-          ),
-          FilledButton(
-            onPressed: () => Navigator.pop(context, controller.text.trim()),
-            child: const Text('Add'),
-          ),
-        ],
       ),
     );
     controller.dispose();
     if (context.mounted && title != null && title.isNotEmpty) {
-      await _change(context, ref, title: title);
+      await _change(context, ref, title: title, dueDate: dueDate);
     }
   }
 
@@ -145,9 +177,29 @@ class TasksScreen extends ConsumerWidget {
                         itemCount: tasks.length,
                         itemBuilder: (context, index) {
                           final task = tasks[index] as Map<String, dynamic>;
+                          final due = task['due_date'] == null
+                              ? null
+                              : DateTime.tryParse(task['due_date'] as String);
+                          final today = DateUtils.dateOnly(DateTime.now());
+                          final overdue =
+                              due != null &&
+                              due.isBefore(today) &&
+                              !(task['completed'] as bool);
                           return CheckboxListTile(
                             value: task['completed'] as bool,
                             title: Text(task['title'] as String),
+                            subtitle: due == null
+                                ? null
+                                : Text(
+                                    '${overdue ? 'Overdue · ' : 'Due '}${MaterialLocalizations.of(context).formatMediumDate(due)}',
+                                    style: overdue
+                                        ? TextStyle(
+                                            color: Theme.of(
+                                              context,
+                                            ).colorScheme.error,
+                                          )
+                                        : null,
+                                  ),
                             onChanged: (value) => _change(
                               context,
                               ref,

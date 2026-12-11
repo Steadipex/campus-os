@@ -10,8 +10,9 @@ from sqlalchemy.pool import StaticPool
 
 from database import Base, get_db
 from main import app
-from models import TimetableEntry
-from datetime import time
+from models import TimetableEntry, User, UserSession
+from datetime import datetime, time, timedelta, timezone
+from sqlalchemy import select
 
 
 class ApiTest(unittest.TestCase):
@@ -56,13 +57,28 @@ class ApiTest(unittest.TestCase):
         self.assertEqual(self.client.get('/api/tasks').status_code, 401)
         alice = register_and_login('alice@example.com')
         bob = register_and_login('bob@example.com')
+        with self.sessions() as db:
+            user = db.scalar(select(User).where(User.email == 'alice@example.com'))
+            self.assertNotEqual(user.password_hash, 'a strong test password')
+            session = db.scalar(select(UserSession).where(UserSession.user_id == user.id))
+            self.assertNotEqual(session.token_hash, alice['Authorization'].removeprefix('Bearer '))
         self.assertEqual(self.client.post('/api/auth/login', json={'email': 'alice@example.com', 'password': 'incorrect'}).status_code, 401)
-        created = self.client.post('/api/tasks', headers=alice, json={'title': 'Study'}).json()
+        created = self.client.post('/api/tasks', headers=alice, json={'title': 'Study', 'due_date': '2027-03-15'}).json()
+        self.assertEqual(created['due_date'], '2027-03-15')
+        self.assertEqual(self.client.get('/api/tasks', headers=alice).json()[0]['due_date'], '2027-03-15')
+        self.assertEqual(self.client.post('/api/tasks', headers=alice, json={'title': 'Bad date', 'due_date': 'not-a-date'}).status_code, 422)
         self.assertEqual(self.client.get('/api/tasks', headers=bob).json(), [])
         self.assertEqual(self.client.patch(f"/api/tasks/{created['id']}", headers=bob, json={'completed': True}).status_code, 404)
         self.assertTrue(self.client.patch(f"/api/tasks/{created['id']}", headers=alice, json={'completed': True}).json()['completed'])
         self.assertEqual(self.client.post('/api/auth/logout', headers=alice).status_code, 204)
         self.assertEqual(self.client.get('/api/tasks', headers=alice).status_code, 401)
+
+        with self.sessions() as db:
+            user = db.scalar(select(User).where(User.email == 'bob@example.com'))
+            session = db.scalar(select(UserSession).where(UserSession.user_id == user.id))
+            session.expires_at = datetime.now(timezone.utc) - timedelta(seconds=1)
+            db.commit()
+        self.assertEqual(self.client.get('/api/tasks', headers=bob).status_code, 401)
 
 
 if __name__ == '__main__':

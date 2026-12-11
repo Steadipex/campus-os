@@ -18,5 +18,6 @@ class MigrationTest(unittest.TestCase):
             engine = create_engine(url)
             try:
                 self.assertTrue({"users", "user_sessions", "tasks", "timetable_entries"}.issubset(inspect(engine).get_table_names()))
+                self.assertIn("due_date", {column['name'] for column in inspect(engine).get_columns('tasks')})
             finally:
                 engine.dispose()

@@ -1,6 +1,6 @@
-from datetime import datetime, time
+from datetime import date, datetime, time
 
-from sqlalchemy import Boolean, DateTime, ForeignKey, String, Time
+from sqlalchemy import Boolean, Date, DateTime, ForeignKey, String, Time
 from sqlalchemy.orm import Mapped, mapped_column
 
 from database import Base
@@ -42,3 +42,4 @@ class Task(Base):
     owner_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), index=True)
     title: Mapped[str] = mapped_column(String(200))
     completed: Mapped[bool] = mapped_column(Boolean, default=False)
+    due_date: Mapped[date | None] = mapped_column(Date, nullable=True)
