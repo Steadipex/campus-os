@@ -42,9 +42,5 @@ jobs:
           channel: stable
           flutter-version: '3.44.9'
       - run: flutter pub get
-      - uses: actions/upload-artifact@v4
-        with:
-          name: flutter-lockfile
-          path: VIT-OS/pubspec.lock
       - run: flutter analyze
       - run: flutter test
