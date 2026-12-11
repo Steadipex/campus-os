@@ -52,3 +52,14 @@ class Exam(Base):
     title: Mapped[str] = mapped_column(String(200))
     exam_date: Mapped[date] = mapped_column(Date)
     venue: Mapped[str] = mapped_column(String(100), default="")
+
+
+class Course(Base):
+    __tablename__ = "courses"
+    id: Mapped[int] = mapped_column(primary_key=True)
+    owner_id: Mapped[int] = mapped_column(
+        ForeignKey("users.id", ondelete="CASCADE"), index=True
+    )
+    code: Mapped[str] = mapped_column(String(20))
+    name: Mapped[str] = mapped_column(String(200))
+    faculty: Mapped[str] = mapped_column(String(150), default="")

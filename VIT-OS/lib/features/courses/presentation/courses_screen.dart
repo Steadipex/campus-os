@@ -1,31 +1,213 @@
+import 'package:campus_os/core/network/api_client.dart';
+import 'package:campus_os/features/auth/auth_provider.dart';
+import 'package:campus_os/features/auth/login_screen.dart';
+import 'package:dio/dio.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-class CoursesScreen extends StatelessWidget {
+typedef Course = ({int id, String code, String name, String faculty});
+
+Options _authorization(String token) =>
+    Options(headers: {'Authorization': 'Bearer $token'});
+
+final coursesProvider = FutureProvider.autoDispose
+    .family<List<Course>, String>((ref, token) async {
+      final response = await ref.watch(dioProvider).get<List<dynamic>>(
+        '/api/courses',
+        options: _authorization(token),
+      );
+      return response.data!.map((row) {
+        final course = row as Map<String, dynamic>;
+        return (
+          id: course['id'] as int,
+          code: course['code'] as String,
+          name: course['name'] as String,
+          faculty: course['faculty'] as String,
+        );
+      }).toList();
+    });
+
+class CoursesScreen extends ConsumerWidget {
   const CoursesScreen({super.key});
 
-  static const courses = [
-    ('CSE2001', 'Data Structures and Algorithms', 'Sowjanya'),
-    ('CSE3002', 'Artificial Intelligence', 'Afzal Hussain'),
-  ];
+  Future<void> _save(BuildContext context, WidgetRef ref, String token, [Course? course]) async {
+    final data = await showDialog<Map<String, String>>(
+      context: context,
+      builder: (_) => _CourseForm(course: course),
+    );
+    if (data == null || !context.mounted) return;
+    await _mutate(context, ref, token, (dio, options) {
+      if (course == null) {
+        return dio.post<void>('/api/courses', data: data, options: options);
+      }
+      return dio.put<void>('/api/courses/${course.id}', data: data, options: options);
+    });
+  }
+
+  Future<void> _mutate(
+    BuildContext context,
+    WidgetRef ref,
+    String token,
+    Future<Response<void>> Function(Dio, Options) request,
+  ) async {
+    if (ref.read(authProvider).value?.token != token) return;
+    try {
+      await request(ref.read(dioProvider), _authorization(token));
+      if (context.mounted) ref.invalidate(coursesProvider(token));
+    } on DioException catch (error) {
+      if (!context.mounted) return;
+      if (error.response?.statusCode == 401 && ref.read(authProvider).value?.token == token) {
+        await ref.read(authProvider.notifier).clearExpiredSession();
+      }
+      if (context.mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('Could not save the change. Please try again.')),
+        );
+      }
+    }
+  }
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
+    final auth = ref.watch(authProvider);
+    final token = auth.value?.token;
     return Scaffold(
       appBar: AppBar(title: const Text('Courses')),
-      body: ListView.separated(
-        padding: const EdgeInsets.all(20),
-        itemCount: courses.length,
-        separatorBuilder: (_, _) => const SizedBox(height: 12),
-        itemBuilder: (context, index) {
-          final course = courses[index];
-          return Card(child: ListTile(
-            leading: CircleAvatar(child: Text(course.$1.substring(0, 1))),
-            title: Text(course.$2),
-            subtitle: Text('${course.$1} • ${course.$3}'),
-            trailing: const Icon(Icons.chevron_right),
-          ));
+      body: auth.when(
+        loading: () => const Center(child: CircularProgressIndicator()),
+        error: (_, _) => Center(child: TextButton(
+          onPressed: () => ref.invalidate(authProvider),
+          child: const Text('Could not restore session. Retry'),
+        )),
+        data: (account) {
+          if (account == null) {
+            return Center(child: FilledButton(
+              onPressed: () => Navigator.of(context).push(
+                MaterialPageRoute<void>(builder: (_) => const LoginScreen()),
+              ),
+              child: const Text('Sign in to manage courses'),
+            ));
+          }
+          final token = account.token;
+          return ref.watch(coursesProvider(token)).when(
+            loading: () => const Center(child: CircularProgressIndicator()),
+            error: (error, _) {
+              final expired = error is DioException && error.response?.statusCode == 401;
+              return Center(child: TextButton(
+                onPressed: () {
+                  if (expired) {
+                    ref.read(authProvider.notifier).clearExpiredSession();
+                  } else {
+                    ref.invalidate(coursesProvider(token));
+                  }
+                },
+                child: Text(expired ? 'Session expired. Sign in again' : 'Could not load courses. Retry'),
+              ));
+            },
+            data: (courses) => courses.isEmpty
+                ? const Center(child: Text('No courses added.'))
+                : ListView.builder(
+                    padding: const EdgeInsets.all(16),
+                    itemCount: courses.length,
+                    itemBuilder: (context, index) {
+                      final course = courses[index];
+                      return Card(child: ListTile(
+                        title: Text(course.name),
+                        subtitle: Text([course.code, if (course.faculty.isNotEmpty) course.faculty].join(' · ')),
+                        onTap: () => _save(context, ref, token, course),
+                        trailing: PopupMenuButton<String>(
+                          tooltip: 'Course actions',
+                          onSelected: (action) async {
+                            if (action == 'edit') {
+                              await _save(context, ref, token, course);
+                              return;
+                            }
+                            final confirmed = await showDialog<bool>(
+                              context: context,
+                              builder: (context) => AlertDialog(
+                                title: const Text('Remove course?'),
+                                content: Text(course.name),
+                                actions: [
+                                  TextButton(onPressed: () => Navigator.pop(context), child: const Text('Cancel')),
+                                  FilledButton(onPressed: () => Navigator.pop(context, true), child: const Text('Remove')),
+                                ],
+                              ),
+                            );
+                            if (confirmed == true && context.mounted) {
+                              await _mutate(context, ref, token, (dio, options) =>
+                                dio.delete<void>('/api/courses/${course.id}', options: options));
+                            }
+                          },
+                          itemBuilder: (_) => const [
+                            PopupMenuItem(value: 'edit', child: Text('Edit course')),
+                            PopupMenuItem(value: 'remove', child: Text('Remove course')),
+                          ],
+                        ),
+                      ));
+                    },
+                  ),
+          );
         },
+      ),
+      floatingActionButton: token == null ? null : FloatingActionButton(
+        onPressed: () => _save(context, ref, token),
+        tooltip: 'Add course',
+        child: const Icon(Icons.add),
       ),
     );
   }
+}
+
+class _CourseForm extends StatefulWidget {
+  const _CourseForm({this.course});
+  final Course? course;
+
+  @override
+  State<_CourseForm> createState() => _CourseFormState();
+}
+
+class _CourseFormState extends State<_CourseForm> {
+  final _form = GlobalKey<FormState>();
+  late final _code = TextEditingController(text: widget.course?.code);
+  late final _name = TextEditingController(text: widget.course?.name);
+  late final _faculty = TextEditingController(text: widget.course?.faculty);
+
+  @override
+  void dispose() {
+    _code.dispose();
+    _name.dispose();
+    _faculty.dispose();
+    super.dispose();
+  }
+
+  String? _required(String? value) =>
+      value == null || value.trim().isEmpty ? 'Required' : null;
+
+  @override
+  Widget build(BuildContext context) => AlertDialog(
+    title: Text(widget.course == null ? 'Add course' : 'Edit course'),
+    scrollable: true,
+    content: Form(
+      key: _form,
+      child: Column(mainAxisSize: MainAxisSize.min, children: [
+        TextFormField(controller: _code, maxLength: 20, validator: _required, decoration: const InputDecoration(labelText: 'Course code')),
+        TextFormField(controller: _name, maxLength: 200, validator: _required, decoration: const InputDecoration(labelText: 'Course name')),
+        TextFormField(controller: _faculty, maxLength: 150, decoration: const InputDecoration(labelText: 'Faculty (optional)')),
+      ]),
+    ),
+    actions: [
+      TextButton(onPressed: () => Navigator.pop(context), child: const Text('Cancel')),
+      FilledButton(
+        onPressed: () {
+          if (!_form.currentState!.validate()) return;
+          Navigator.pop(context, {
+            'code': _code.text.trim(),
+            'name': _name.text.trim(),
+            'faculty': _faculty.text.trim(),
+          });
+        },
+        child: const Text('Save'),
+      ),
+    ],
+  );
 }

@@ -3,8 +3,11 @@ import os
 from datetime import time
 from typing import Literal
 
-from fastapi import Depends, FastAPI, Query
+from fastapi import Depends, FastAPI, Query, Request
+from fastapi.exception_handlers import request_validation_exception_handler
+from fastapi.exceptions import RequestValidationError
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import JSONResponse
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
@@ -14,6 +17,7 @@ from schemas import TimetableEntryRead
 from auth import router as auth_router
 from tasks import router as tasks_router
 from exams import router as exams_router
+from courses import router as courses_router
 
 
 def initialize_database() -> None:
@@ -67,6 +71,15 @@ app = FastAPI(
 app.include_router(auth_router)
 app.include_router(tasks_router)
 app.include_router(exams_router)
+app.include_router(courses_router)
+
+
+@app.exception_handler(RequestValidationError)
+async def handle_validation_error(request: Request, error: RequestValidationError):
+    if request.url.path.startswith("/api/auth/"):
+        # Invalid input can contain passwords or the entire submitted body.
+        return JSONResponse(status_code=422, content={"detail": "Invalid account input"})
+    return await request_validation_exception_handler(request, error)
 
 
 @app.middleware("http")
@@ -74,7 +87,7 @@ async def prevent_sensitive_response_caching(request, call_next):
     response = await call_next(request)
     response.headers["X-Content-Type-Options"] = "nosniff"
     response.headers["Referrer-Policy"] = "no-referrer"
-    if request.url.path.startswith(("/api/auth", "/api/tasks", "/api/exams")):
+    if request.url.path.startswith(("/api/auth", "/api/tasks", "/api/exams", "/api/courses")):
         response.headers["Cache-Control"] = "no-store"
     return response
 

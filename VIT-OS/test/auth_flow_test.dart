@@ -3,6 +3,7 @@ import 'dart:typed_data';
 
 import 'package:campus_os/core/network/api_client.dart';
 import 'package:campus_os/features/auth/auth_provider.dart';
+import 'package:campus_os/features/courses/presentation/courses_screen.dart';
 import 'package:campus_os/features/tasks/presentation/tasks_screen.dart';
 import 'package:dio/dio.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -33,6 +34,11 @@ class FakeApi implements HttpClientAdapter {
     } else if (path == '/api/auth/me') {
       expect(options.headers['Authorization'], 'Bearer test-token');
       body = {'name': options.method == 'PATCH' ? 'Alice' : 'Student', 'email': 'student@example.com'};
+    } else if (path == '/api/courses') {
+      expect(options.headers['Authorization'], 'Bearer test-token');
+      body = [
+        {'id': 1, 'code': 'MTH101', 'name': 'Calculus', 'faculty': ''},
+      ];
     } else if (path == '/api/tasks') {
       expect(options.headers['Authorization'], 'Bearer test-token');
       body = [
@@ -82,6 +88,8 @@ void main() {
       );
       await restored.read(authProvider.notifier).updateName('Alice');
       expect(restored.read(authProvider).value?.name, 'Alice');
+      final courses = await restored.read(coursesProvider('test-token').future);
+      expect(courses.single.code, 'MTH101');
       await restored.read(authProvider.notifier).logout();
       expect(api.revoked, isTrue);
       expect(

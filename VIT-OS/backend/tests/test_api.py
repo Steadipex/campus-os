@@ -44,6 +44,43 @@ class ApiTest(unittest.TestCase):
         self.assertEqual(response.headers['x-content-type-options'], 'nosniff')
         self.assertEqual(response.headers['referrer-policy'], 'no-referrer')
 
+    def test_auth_validation_does_not_echo_credentials(self):
+        password = 'sensitive example password'
+        response = self.client.post('/api/auth/login', json={
+            'email': 'invalid-email', 'password': password,
+        })
+        self.assertEqual(response.status_code, 422)
+        self.assertEqual(response.json(), {'detail': 'Invalid account input'})
+        response = self.client.post('/api/auth/change-password', json={
+            'current_password': password, 'new_password': 'too short',
+        })
+        self.assertNotIn(password, response.text)
+
+    def test_course_management_is_private(self):
+        def sign_in(email):
+            data = {'email': email, 'password': 'test password for courses'}
+            self.assertEqual(self.client.post('/api/auth/register', json={**data, 'name': 'Student'}).status_code, 201)
+            token = self.client.post('/api/auth/login', json=data).json()['access_token']
+            return {'Authorization': f'Bearer {token}'}
+
+        owner = sign_in('owner@example.com')
+        other = sign_in('other@example.com')
+        payload = {'code': ' MTH101 ', 'name': 'Calculus'}
+        created = self.client.post('/api/courses', headers=owner, json=payload)
+        self.assertEqual(created.status_code, 201)
+        self.assertEqual(created.json()['code'], 'MTH101')
+        self.assertEqual(created.headers['cache-control'], 'no-store')
+        path = f"/api/courses/{created.json()['id']}"
+        self.assertEqual(self.client.get('/api/courses').status_code, 401)
+        self.assertEqual(self.client.get('/api/courses', headers=other).json(), [])
+        self.assertEqual(self.client.put(path, headers=other, json=payload).status_code, 404)
+        self.assertEqual(self.client.delete(path, headers=other).status_code, 404)
+        self.assertEqual(self.client.put(path, headers=owner, json={**payload, 'owner_id': 2}).status_code, 422)
+        self.assertEqual(self.client.put(path, headers=owner, json={**payload, 'name': 'Advanced Calculus'}).status_code, 200)
+        self.assertEqual(self.client.get('/api/courses', headers=owner).json()[0]['name'], 'Advanced Calculus')
+        self.assertEqual(self.client.delete(path, headers=owner).status_code, 204)
+        self.assertEqual(self.client.get('/api/courses', headers=owner).json(), [])
+
     def test_timetable_filters_and_validates_day(self):
         self.assertEqual(self.client.get('/api/timetable', params={'day': 'Monday'}).json()[0]['course_code'], 'TEST')
         self.assertEqual(self.client.get('/api/timetable', params={'day': 'Tuesday'}).json(), [])
