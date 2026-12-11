@@ -27,12 +27,12 @@ final examsProvider = FutureProvider.autoDispose<List<dynamic>>((ref) async {
 class ExamScreen extends ConsumerWidget {
   const ExamScreen({super.key});
 
-  Future<void> _add(BuildContext context, WidgetRef ref) async {
-    final title = TextEditingController();
-    final venue = TextEditingController();
-    DateTime? date;
+  Future<void> _add(BuildContext context, WidgetRef ref, {Map<String, dynamic>? exam}) async {
+    final title = TextEditingController(text: exam?['title'] as String?);
+    final venue = TextEditingController(text: exam?['venue'] as String?);
+    DateTime? date = exam == null ? null : DateTime.parse(exam['exam_date'] as String);
     final confirmed = await showDialog<bool>(context: context, builder: (context) => StatefulBuilder(
-      builder: (context, update) => AlertDialog(title: const Text('Add exam'), content: Column(mainAxisSize: MainAxisSize.min, children: [
+      builder: (context, update) => AlertDialog(title: Text(exam == null ? 'Add exam' : 'Edit exam'), content: Column(mainAxisSize: MainAxisSize.min, children: [
         TextField(controller: title, maxLength: 200, decoration: const InputDecoration(labelText: 'Exam name')),
         TextField(controller: venue, maxLength: 100, decoration: const InputDecoration(labelText: 'Venue (optional)')),
         TextButton(onPressed: () async {
@@ -49,7 +49,7 @@ class ExamScreen extends ConsumerWidget {
     title.dispose();
     venue.dispose();
     if (confirmed != true || date == null || !context.mounted) return;
-    await _request(context, ref, 'POST', data: {'title': name, 'venue': place, 'exam_date': date!.toIso8601String().substring(0, 10)});
+    await _request(context, ref, exam == null ? 'POST' : 'PUT', id: exam?['id'] as int?, data: {'title': name, 'venue': place, 'exam_date': date!.toIso8601String().substring(0, 10)});
   }
 
   Future<void> _request(BuildContext context, WidgetRef ref, String method, {Map<String, dynamic>? data, int? id}) async {
@@ -87,7 +87,10 @@ class ExamScreen extends ConsumerWidget {
               final days = daysUntilExam(date, DateTime.now());
               final countdown = days < 0 ? 'Past' : days == 0 ? 'Today' : '$days days remaining';
               final venue = exam['venue'] as String;
-              return ListTile(title: Text(exam['title'] as String), subtitle: Text('${MaterialLocalizations.of(context).formatMediumDate(date)} · $countdown${venue.isEmpty ? '' : ' · $venue'}'), trailing: IconButton(tooltip: 'Delete exam', icon: const Icon(Icons.delete_outline), onPressed: () => _request(context, ref, 'DELETE', id: exam['id'] as int)));
+              return ListTile(title: Text(exam['title'] as String), subtitle: Text('${MaterialLocalizations.of(context).formatMediumDate(date)} · $countdown${venue.isEmpty ? '' : ' · $venue'}'), trailing: Row(mainAxisSize: MainAxisSize.min, children: [
+                IconButton(tooltip: 'Edit exam', icon: const Icon(Icons.edit_outlined), onPressed: () => _add(context, ref, exam: exam)),
+                IconButton(tooltip: 'Delete exam', icon: const Icon(Icons.delete_outline), onPressed: () => _request(context, ref, 'DELETE', id: exam['id'] as int)),
+              ]));
             }),
           )),
         ]);

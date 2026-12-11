@@ -67,6 +67,10 @@ class ApiTest(unittest.TestCase):
         self.assertEqual(self.client.get('/api/exams', headers=alice).json()[0]['title'], 'Calculus')
         self.assertEqual(self.client.get('/api/exams', headers=bob).json(), [])
         self.assertEqual(self.client.delete(f"/api/exams/{exam['id']}", headers=bob).status_code, 404)
+        self.assertEqual(self.client.put(f"/api/exams/{exam['id']}", headers=bob, json={'title': 'Other', 'exam_date': '2027-03-16'}).status_code, 404)
+        updated_exam = self.client.put(f"/api/exams/{exam['id']}", headers=alice, json={'title': 'Calculus revised', 'exam_date': '2027-03-16', 'venue': 'Hall B'})
+        self.assertEqual(updated_exam.json()['exam_date'], '2027-03-16')
+        self.assertEqual(self.client.put(f"/api/exams/{exam['id']}", headers=alice, json={'title': ' ', 'exam_date': '2027-03-16'}).status_code, 422)
         self.assertEqual(self.client.post('/api/exams', headers=alice, json={'title': 'Invalid', 'exam_date': 'bad'}).status_code, 422)
         self.assertEqual(self.client.get('/api/exams', headers=alice).headers['cache-control'], 'no-store')
         self.assertEqual(self.client.delete(f"/api/exams/{exam['id']}", headers=alice).status_code, 204)
@@ -117,6 +121,19 @@ class ApiTest(unittest.TestCase):
             self.assertEqual(self.client.get('/api/auth/me', headers={'Authorization': f'Bearer {token}'}).status_code, 401)
         self.assertEqual(self.client.post('/api/auth/login', json=credentials).status_code, 401)
         self.assertEqual(self.client.post('/api/auth/login', json={'email': credentials['email'], 'password': 'new secure password'}).status_code, 200)
+
+    def test_logout_all_only_revokes_current_users_sessions(self):
+        def login(email):
+            credentials = {'email': email, 'password': 'a strong test password'}
+            self.client.post('/api/auth/register', json={**credentials, 'name': 'Student'})
+            return self.client.post('/api/auth/login', json=credentials).json()['access_token']
+        alice = login('alice@example.com')
+        bob = login('bob@example.com')
+        alice_second = self.client.post('/api/auth/login', json={'email': 'alice@example.com', 'password': 'a strong test password'}).json()['access_token']
+        self.assertEqual(self.client.post('/api/auth/logout-all', headers={'Authorization': f'Bearer {alice}'}).status_code, 204)
+        for token in (alice, alice_second):
+            self.assertEqual(self.client.get('/api/auth/me', headers={'Authorization': f'Bearer {token}'}).status_code, 401)
+        self.assertEqual(self.client.get('/api/auth/me', headers={'Authorization': f'Bearer {bob}'}).status_code, 200)
 
 
 if __name__ == '__main__':

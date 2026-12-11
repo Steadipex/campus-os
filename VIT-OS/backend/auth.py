@@ -94,3 +94,9 @@ def change_password(data: PasswordChange, session: UserSession = Depends(current
     user.password_hash = _passwords.hash(data.new_password)
     db.execute(delete(UserSession).where(UserSession.user_id == user.id))
     db.commit()
+
+
+@router.post("/logout-all", status_code=204)
+def logout_all(session: UserSession = Depends(current_session), db: Session = Depends(get_db)) -> None:
+    db.execute(delete(UserSession).where(UserSession.user_id == session.user_id))
+    db.commit()

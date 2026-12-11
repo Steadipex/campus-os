@@ -145,6 +145,26 @@ class ProfileScreen extends ConsumerWidget {
                     trailing: const Icon(Icons.chevron_right),
                     onTap: () => Navigator.push(context, MaterialPageRoute<void>(builder: (_) => const ChangePasswordScreen())),
                   ),
+                if (account != null)
+                  ListTile(
+                    leading: const Icon(Icons.logout),
+                    title: const Text('Sign out all devices'),
+                    onTap: () async {
+                      final confirmed = await showDialog<bool>(context: context, builder: (context) => AlertDialog(
+                        title: const Text('Sign out all devices?'),
+                        content: const Text('You will need to sign in again on this device and all other devices.'),
+                        actions: [TextButton(onPressed: () => Navigator.pop(context, false), child: const Text('Cancel')), FilledButton(onPressed: () => Navigator.pop(context, true), child: const Text('Sign out all'))],
+                      ));
+                      if (confirmed != true || !context.mounted) return;
+                      try {
+                        await ref.read(authProvider.notifier).logoutAll();
+                      } catch (_) {
+                        if (context.mounted) {
+                          ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Could not sign out all devices. Try again.')));
+                        }
+                      }
+                    },
+                  ),
                 ListTile(
                   leading: const Icon(Icons.calculate_outlined),
                   title: const Text('Attendance calculator'),

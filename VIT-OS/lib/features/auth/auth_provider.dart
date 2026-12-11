@@ -110,4 +110,15 @@ class AuthNotifier extends AsyncNotifier<Account?> {
     await ref.read(secureStorageProvider).delete(key: _key);
     state = const AsyncData(null);
   }
+
+  Future<void> logoutAll() async {
+    final account = state.value;
+    if (account == null) return;
+    try {
+      await ref.read(dioProvider).post<void>('/api/auth/logout-all', options: Options(headers: {'Authorization': 'Bearer ${account.token}'}));
+    } on DioException catch (error) {
+      if (error.response?.statusCode != 401) rethrow;
+    }
+    await clearExpiredSession();
+  }
 }

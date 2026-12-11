@@ -34,3 +34,19 @@ def delete_exam(exam_id: int, session: UserSession = Depends(current_session), d
         raise HTTPException(status_code=404, detail="Exam not found")
     db.delete(exam)
     db.commit()
+
+
+@router.put("/{exam_id}", response_model=ExamRead)
+def update_exam(exam_id: int, data: ExamCreate, session: UserSession = Depends(current_session), db: Session = Depends(get_db)) -> Exam:
+    exam = db.scalar(select(Exam).where(Exam.id == exam_id, Exam.owner_id == session.user_id))
+    if exam is None:
+        raise HTTPException(status_code=404, detail="Exam not found")
+    title = data.title.strip()
+    if not title:
+        raise HTTPException(status_code=422, detail="Title cannot be blank")
+    exam.title = title
+    exam.exam_date = data.exam_date
+    exam.venue = data.venue.strip()
+    db.commit()
+    db.refresh(exam)
+    return exam
