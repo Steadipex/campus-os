@@ -5,7 +5,14 @@ import 'package:dio/dio.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-typedef Course = ({int id, String code, String name, String faculty});
+typedef Course = ({
+  int id,
+  String code,
+  String name,
+  String faculty,
+  int attended,
+  int held,
+});
 
 Options _authorization(String token) =>
     Options(headers: {'Authorization': 'Bearer $token'});
@@ -23,6 +30,8 @@ final coursesProvider = FutureProvider.autoDispose
           code: course['code'] as String,
           name: course['name'] as String,
           faculty: course['faculty'] as String,
+          attended: course['attended'] as int,
+          held: course['held'] as int,
         );
       }).toList();
     });
@@ -65,6 +74,19 @@ class CoursesScreen extends ConsumerWidget {
         );
       }
     }
+  }
+
+  Future<void> _editAttendance(
+    BuildContext context, WidgetRef ref, String token, Course course,
+  ) async {
+    final data = await showDialog<Map<String, int>>(
+      context: context,
+      builder: (_) => _AttendanceForm(course: course),
+    );
+    if (data == null || !context.mounted) return;
+    await _mutate(context, ref, token, (dio, options) => dio.put<void>(
+      '/api/courses/${course.id}/attendance', data: data, options: options,
+    ));
   }
 
   @override
@@ -113,11 +135,22 @@ class CoursesScreen extends ConsumerWidget {
                       final course = courses[index];
                       return Card(child: ListTile(
                         title: Text(course.name),
-                        subtitle: Text([course.code, if (course.faculty.isNotEmpty) course.faculty].join(' · ')),
+                        subtitle: Text([
+                          course.code,
+                          if (course.faculty.isNotEmpty) course.faculty,
+                          if (course.held == 0)
+                            'No attendance recorded'
+                          else
+                            '${course.attended}/${course.held} attended (${(100 * course.attended / course.held).toStringAsFixed(1)}%)',
+                        ].join(' · ')),
                         onTap: () => _save(context, ref, token, course),
                         trailing: PopupMenuButton<String>(
                           tooltip: 'Course actions',
                           onSelected: (action) async {
+                            if (action == 'attendance') {
+                              await _editAttendance(context, ref, token, course);
+                              return;
+                            }
                             if (action == 'edit') {
                               await _save(context, ref, token, course);
                               return;
@@ -139,6 +172,7 @@ class CoursesScreen extends ConsumerWidget {
                             }
                           },
                           itemBuilder: (_) => const [
+                            PopupMenuItem(value: 'attendance', child: Text('Record attendance')),
                             PopupMenuItem(value: 'edit', child: Text('Edit course')),
                             PopupMenuItem(value: 'remove', child: Text('Remove course')),
                           ],
@@ -156,6 +190,78 @@ class CoursesScreen extends ConsumerWidget {
       ),
     );
   }
+}
+
+class _AttendanceForm extends StatefulWidget {
+  const _AttendanceForm({required this.course});
+  final Course course;
+
+  @override
+  State<_AttendanceForm> createState() => _AttendanceFormState();
+}
+
+class _AttendanceFormState extends State<_AttendanceForm> {
+  final _form = GlobalKey<FormState>();
+  late final _attended = TextEditingController(text: '${widget.course.attended}');
+  late final _held = TextEditingController(text: '${widget.course.held}');
+
+  @override
+  void dispose() {
+    _attended.dispose();
+    _held.dispose();
+    super.dispose();
+  }
+
+  String? _validateCount(String? value) {
+    final count = int.tryParse(value?.trim() ?? '');
+    return count == null || count < 0 || count > 10000
+        ? 'Enter a whole number from 0 to 10,000.' : null;
+  }
+
+  @override
+  Widget build(BuildContext context) => AlertDialog(
+    title: const Text('Record attendance'),
+    scrollable: true,
+    content: Form(
+      key: _form,
+      child: Column(mainAxisSize: MainAxisSize.min, children: [
+        const Text('Enter your running totals for this course.'),
+        TextFormField(
+          controller: _held,
+          keyboardType: TextInputType.number,
+          decoration: const InputDecoration(labelText: 'Classes held'),
+          validator: _validateCount,
+        ),
+        TextFormField(
+          controller: _attended,
+          keyboardType: TextInputType.number,
+          decoration: const InputDecoration(labelText: 'Classes attended'),
+          validator: (value) {
+            final error = _validateCount(value);
+            if (error != null) return error;
+            final held = int.tryParse(_held.text.trim());
+            if (held != null && int.parse(value!.trim()) > held) {
+              return 'Cannot exceed classes held.';
+            }
+            return null;
+          },
+        ),
+      ]),
+    ),
+    actions: [
+      TextButton(onPressed: () => Navigator.pop(context), child: const Text('Cancel')),
+      FilledButton(
+        onPressed: () {
+          if (!_form.currentState!.validate()) return;
+          Navigator.pop(context, {
+            'attended': int.parse(_attended.text.trim()),
+            'held': int.parse(_held.text.trim()),
+          });
+        },
+        child: const Text('Save'),
+      ),
+    ],
+  );
 }
 
 class _CourseForm extends StatefulWidget {

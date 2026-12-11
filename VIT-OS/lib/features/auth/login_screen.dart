@@ -1,4 +1,5 @@
 import 'package:campus_os/features/auth/auth_provider.dart';
+import 'package:dio/dio.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -49,11 +50,16 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
         await auth.login(_email.text.trim(), _password.text);
       }
       if (mounted) Navigator.of(context).pop();
-    } catch (_) {
+    } catch (error) {
       if (mounted) {
+        final rateLimited = error is DioException && error.response?.statusCode == 429;
+        final retryAfter = error is DioException
+            ? int.tryParse(error.response?.headers.value('retry-after') ?? '')
+            : null;
         setState(
-          () => _error =
-              'Unable to sign in. Check your details and connection, then try again.',
+          () => _error = rateLimited
+              ? 'Too many sign-in attempts. Try again in ${retryAfter ?? 60} seconds.'
+              : 'Unable to sign in. Check your details and connection, then try again.',
         );
       }
     } finally {

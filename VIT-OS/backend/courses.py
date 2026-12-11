@@ -1,5 +1,5 @@
 from fastapi import APIRouter, Depends, HTTPException
-from pydantic import BaseModel, ConfigDict, StringConstraints
+from pydantic import BaseModel, ConfigDict, Field, StringConstraints, model_validator
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 from typing import Annotated
@@ -21,6 +21,20 @@ class CourseWrite(BaseModel):
 class CourseRead(CourseWrite):
     model_config = ConfigDict(from_attributes=True)
     id: int
+    attended: int
+    held: int
+
+
+class AttendanceWrite(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    attended: int = Field(ge=0, le=10000, strict=True)
+    held: int = Field(ge=0, le=10000, strict=True)
+
+    @model_validator(mode="after")
+    def check_totals(self):
+        if self.attended > self.held:
+            raise ValueError("Classes attended cannot exceed classes held")
+        return self
 
 
 @router.get("", response_model=list[CourseRead])
@@ -73,3 +87,16 @@ def delete_course(
 ) -> None:
     db.delete(owned_course(db, course_id, account.user_id))
     db.commit()
+
+
+@router.put("/{course_id}/attendance", response_model=CourseRead)
+def update_attendance(
+    course_id: int, data: AttendanceWrite,
+    account: UserSession = Depends(current_session), db: Session = Depends(get_db),
+):
+    course = owned_course(db, course_id, account.user_id)
+    course.attended = data.attended
+    course.held = data.held
+    db.commit()
+    db.refresh(course)
+    return course

@@ -1,5 +1,6 @@
 import os
 import unittest
+from unittest.mock import patch
 
 os.environ["DATABASE_URL"] = "sqlite://"
 
@@ -10,6 +11,7 @@ from sqlalchemy.pool import StaticPool
 
 from database import Base, get_db
 from main import app
+from login_throttle import LIMIT
 from models import TimetableEntry, User, UserSession
 from datetime import datetime, time, timedelta, timezone
 from sqlalchemy import select
@@ -71,6 +73,10 @@ class ApiTest(unittest.TestCase):
         self.assertEqual(created.json()['code'], 'MTH101')
         self.assertEqual(created.headers['cache-control'], 'no-store')
         path = f"/api/courses/{created.json()['id']}"
+        self.assertEqual(created.json()['held'], 0)
+        self.assertEqual(self.client.put(f'{path}/attendance', headers=other, json={'attended': 8, 'held': 10}).status_code, 404)
+        self.assertEqual(self.client.put(f'{path}/attendance', headers=owner, json={'attended': 11, 'held': 10}).status_code, 422)
+        self.assertEqual(self.client.put(f'{path}/attendance', headers=owner, json={'attended': 8, 'held': 10}).status_code, 200)
         self.assertEqual(self.client.get('/api/courses').status_code, 401)
         self.assertEqual(self.client.get('/api/courses', headers=other).json(), [])
         self.assertEqual(self.client.put(path, headers=other, json=payload).status_code, 404)
@@ -78,8 +84,22 @@ class ApiTest(unittest.TestCase):
         self.assertEqual(self.client.put(path, headers=owner, json={**payload, 'owner_id': 2}).status_code, 422)
         self.assertEqual(self.client.put(path, headers=owner, json={**payload, 'name': 'Advanced Calculus'}).status_code, 200)
         self.assertEqual(self.client.get('/api/courses', headers=owner).json()[0]['name'], 'Advanced Calculus')
+        self.assertEqual(self.client.get('/api/courses', headers=owner).json()[0]['attended'], 8)
         self.assertEqual(self.client.delete(path, headers=owner).status_code, 204)
         self.assertEqual(self.client.get('/api/courses', headers=owner).json(), [])
+
+    def test_login_throttle_rejects_before_verification_and_resets(self):
+        credentials = {'email': 'student@example.com', 'password': 'a strong test password'}
+        self.assertEqual(self.client.post('/api/auth/register', json={**credentials, 'name': 'Student'}).status_code, 201)
+        with patch('login_throttle.time', return_value=601):
+            for _ in range(LIMIT):
+                response = self.client.post('/api/auth/login', json={**credentials, 'password': 'wrong password'})
+                self.assertEqual(response.status_code, 401)
+            response = self.client.post('/api/auth/login', json=credentials, headers={'X-Forwarded-For': '203.0.113.10'})
+            self.assertEqual(response.status_code, 429)
+            self.assertEqual(response.headers['retry-after'], '59')
+        with patch('login_throttle.time', return_value=660):
+            self.assertEqual(self.client.post('/api/auth/login', json=credentials).status_code, 200)
 
     def test_timetable_filters_and_validates_day(self):
         self.assertEqual(self.client.get('/api/timetable', params={'day': 'Monday'}).json()[0]['course_code'], 'TEST')

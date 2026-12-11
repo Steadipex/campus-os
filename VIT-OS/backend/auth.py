@@ -2,7 +2,7 @@ import hashlib
 import secrets
 from datetime import datetime, timedelta, timezone
 
-from fastapi import APIRouter, Depends, HTTPException, status
+from fastapi import APIRouter, Depends, HTTPException, Request, status
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 from pwdlib import PasswordHash
 from sqlalchemy import delete, select
@@ -10,6 +10,7 @@ from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from database import get_db
+from login_throttle import reserve_attempt
 from models import User, UserSession
 from schemas import Login, PasswordChange, Registration, SessionRead, UserRead, UserUpdate
 
@@ -52,7 +53,8 @@ def register(data: Registration, db: Session = Depends(get_db)) -> User:
 
 
 @router.post("/login", response_model=SessionRead)
-def login(data: Login, db: Session = Depends(get_db)) -> SessionRead:
+def login(data: Login, request: Request, db: Session = Depends(get_db)) -> SessionRead:
+    reserve_attempt(db, request.client.host if request.client else "unknown")
     user = db.scalar(select(User).where(User.email == data.email.lower()))
     valid = _passwords.verify(data.password, user.password_hash if user else _dummy_hash)
     if user is None or not valid:

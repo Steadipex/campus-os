@@ -37,7 +37,7 @@ class FakeApi implements HttpClientAdapter {
     } else if (path == '/api/courses') {
       expect(options.headers['Authorization'], 'Bearer test-token');
       body = [
-        {'id': 1, 'code': 'MTH101', 'name': 'Calculus', 'faculty': ''},
+        {'id': 1, 'code': 'MTH101', 'name': 'Calculus', 'faculty': '', 'held': 10, 'attended': 8},
       ];
     } else if (path == '/api/tasks') {
       expect(options.headers['Authorization'], 'Bearer test-token');
@@ -90,6 +90,7 @@ void main() {
       expect(restored.read(authProvider).value?.name, 'Alice');
       final courses = await restored.read(coursesProvider('test-token').future);
       expect(courses.single.code, 'MTH101');
+      expect(courses.single.attended, 8);
       await restored.read(authProvider.notifier).logout();
       expect(api.revoked, isTrue);
       expect(

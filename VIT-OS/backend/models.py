@@ -1,6 +1,6 @@
 from datetime import date, datetime, time
 
-from sqlalchemy import Boolean, Date, DateTime, ForeignKey, String, Time
+from sqlalchemy import Boolean, CheckConstraint, Date, DateTime, ForeignKey, String, Time
 from sqlalchemy.orm import Mapped, mapped_column
 
 from database import Base
@@ -56,6 +56,9 @@ class Exam(Base):
 
 class Course(Base):
     __tablename__ = "courses"
+    __table_args__ = (
+        CheckConstraint("attended >= 0 AND held >= attended AND held <= 10000", name="ck_courses_attendance"),
+    )
     id: Mapped[int] = mapped_column(primary_key=True)
     owner_id: Mapped[int] = mapped_column(
         ForeignKey("users.id", ondelete="CASCADE"), index=True
@@ -63,3 +66,12 @@ class Course(Base):
     code: Mapped[str] = mapped_column(String(20))
     name: Mapped[str] = mapped_column(String(200))
     faculty: Mapped[str] = mapped_column(String(150), default="")
+    attended: Mapped[int] = mapped_column(server_default="0")
+    held: Mapped[int] = mapped_column(server_default="0")
+
+
+class LoginWindow(Base):
+    __tablename__ = "login_windows"
+    client_key: Mapped[str] = mapped_column(String(64), primary_key=True)
+    window: Mapped[int] = mapped_column(index=True)
+    attempts: Mapped[int]
