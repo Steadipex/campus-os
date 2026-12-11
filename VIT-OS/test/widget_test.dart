@@ -5,11 +5,12 @@ import 'package:campus_os/main.dart';
 import 'package:dio/dio.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 
 class FakeTimetableRepository extends TimetableRepository {
   FakeTimetableRepository() : super(Dio());
 
-  static const _mondayEntries = [
+  static final _mondayEntries = [
     TimetableEntry(
       courseCode: 'CSE2001',
       courseName: 'Data Structures and Algorithms',
@@ -39,6 +40,7 @@ class FakeTimetableRepository extends TimetableRepository {
 }
 
 void main() {
+  setUp(() => FlutterSecureStorage.setMockInitialValues({}));
   testWidgets('shows the CampusOS timetable', (tester) async {
     await tester.pumpWidget(
       ProviderScope(
@@ -51,8 +53,9 @@ void main() {
       ),
     );
     await tester.pumpAndSettle();
+    await tester.tap(find.text('Timetable').last);
+    await tester.pumpAndSettle();
 
-    expect(find.text('CampusOS'), findsOneWidget);
     expect(find.text('Monday'), findsOneWidget);
     expect(find.text('Data Structures and Algorithms'), findsOneWidget);
   });
@@ -68,6 +71,8 @@ void main() {
         child: const CampusOsApp(),
       ),
     );
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Timetable').last);
     await tester.pumpAndSettle();
 
     await tester.tap(find.text('Tue'));

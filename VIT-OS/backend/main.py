@@ -1,15 +1,25 @@
 from contextlib import asynccontextmanager
+import os
 from datetime import time
 from typing import Literal
 
-from fastapi import Depends, FastAPI, Query
+from fastapi import Depends, FastAPI, Query, Request
+from fastapi.exception_handlers import request_validation_exception_handler
+from fastapi.exceptions import RequestValidationError
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import JSONResponse
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from database import Base, engine, get_db
 from models import TimetableEntry
 from schemas import TimetableEntryRead
+from auth import router as auth_router
+from tasks import router as tasks_router
+from exams import router as exams_router
+from courses import router as courses_router
+from materials import router as materials_router
+from recovery import router as recovery_router
 
 
 def initialize_database() -> None:
@@ -60,14 +70,39 @@ app = FastAPI(
     version="0.2.0",
     lifespan=lifespan,
 )
+app.include_router(auth_router)
+app.include_router(tasks_router)
+app.include_router(exams_router)
+app.include_router(courses_router)
+app.include_router(materials_router)
+app.include_router(recovery_router)
 
-# Development configuration. Restrict these origins before production deployment.
+
+@app.exception_handler(RequestValidationError)
+async def handle_validation_error(request: Request, error: RequestValidationError):
+    if request.url.path.startswith("/api/auth/"):
+        # Invalid input can contain passwords or the entire submitted body.
+        return JSONResponse(status_code=422, content={"detail": "Invalid account input"})
+    return await request_validation_exception_handler(request, error)
+
+
+@app.middleware("http")
+async def prevent_sensitive_response_caching(request, call_next):
+    response = await call_next(request)
+    response.headers["X-Content-Type-Options"] = "nosniff"
+    response.headers["Referrer-Policy"] = "no-referrer"
+    if request.url.path.startswith(("/api/auth", "/api/tasks", "/api/exams", "/api/courses", "/api/materials")):
+        response.headers["Cache-Control"] = "no-store"
+    return response
+
+# Explicit browser origins; native Flutter clients do not use CORS.
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=["*"],
+    allow_origins=[origin.strip() for origin in os.getenv("CORS_ORIGINS", "http://localhost:8080,http://127.0.0.1:8080").split(",") if origin.strip()],
     allow_credentials=False,
-    allow_methods=["*"],
-    allow_headers=["*"],
+    allow_methods=["GET", "POST", "PUT", "PATCH", "DELETE"],
+    allow_headers=["Authorization", "Content-Type"],
+    expose_headers=["Retry-After"],
 )
 
 

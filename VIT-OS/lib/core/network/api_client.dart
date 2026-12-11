@@ -1,4 +1,5 @@
 import 'package:dio/dio.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 /// Override at build time when the API is not reachable at localhost:
@@ -8,6 +9,10 @@ final dioProvider = Provider<Dio>((ref) {
     'CAMPUSOS_API_URL',
     defaultValue: 'http://127.0.0.1:8000',
   );
+
+  if (kReleaseMode && Uri.parse(baseUrl).scheme != 'https') {
+    throw StateError('Release builds require an HTTPS API URL.');
+  }
 
   return Dio(
     BaseOptions(
